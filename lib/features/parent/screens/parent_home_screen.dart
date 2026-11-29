@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../notifications/screens/notification_center_screen.dart';
 import 'parent_dashboard_screen.dart';
 import 'parent_schedule_screen.dart';
-import 'parent_notification_screen.dart';
 import 'parent_attendance_screen.dart';
 import 'parent_academic_screen.dart';
 import 'parent_profile_screen.dart';
@@ -37,12 +37,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
 
   void _openNotifications() {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (ctx) => Scaffold(
-          backgroundColor: const Color(0xFFF5F8FD),
-          body: ParentNotificationScreen(onBack: () => Navigator.of(ctx).pop()),
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const NotificationCenterScreen()),
     );
   }
 

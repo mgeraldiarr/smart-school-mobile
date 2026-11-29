@@ -3,12 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:image/image.dart' as img;
 
+import '../face_capture_pipeline.dart';
 import '../face_embedder.dart';
 import '../face_evaluation.dart';
 import '../face_math.dart';
-import '../face_preprocessor.dart';
 
 /// Layar uji teknis pengenalan wajah (bukan fitur untuk pengguna).
 ///
@@ -22,32 +21,14 @@ class FacePrototypeScreen extends StatefulWidget {
   State<FacePrototypeScreen> createState() => _FacePrototypeScreenState();
 }
 
-class _Analysis {
-  final List<double> embedding;
-  final Float32List input;
-  final Uint8List cropPng;
-  final Face face;
-  final int faceCount;
-  final int detectMs, prepareMs, modelMs;
-
-  const _Analysis({
-    required this.embedding,
-    required this.input,
-    required this.cropPng,
-    required this.face,
-    required this.faceCount,
-    required this.detectMs,
-    required this.prepareMs,
-    required this.modelMs,
-  });
-}
+typedef _Analysis = FaceCapture;
 
 class _FacePrototypeScreenState extends State<FacePrototypeScreen> {
   static const _maxSamples = 5;
 
   CameraController? _camera;
   FaceEmbedder? _embedder;
-  FacePreprocessor? _preprocessor;
+  FaceCapturePipeline? _pipeline;
   final _detector = FaceDetector(
     options: FaceDetectorOptions(
       performanceMode: FaceDetectorMode.accurate,
@@ -108,7 +89,7 @@ class _FacePrototypeScreenState extends State<FacePrototypeScreen> {
       if (!mounted) return;
       setState(() {
         _embedder = embedder;
-        _preprocessor = FacePreprocessor(inputSize: embedder.inputSize);
+        _pipeline = FaceCapturePipeline(embedder: embedder, detector: _detector);
         _camera = camera;
       });
       _addLog(
@@ -122,59 +103,22 @@ class _FacePrototypeScreenState extends State<FacePrototypeScreen> {
 
   /// Foto → deteksi → potong → embedding, dengan waktu tiap tahap.
   Future<_Analysis?> _analyze() async {
-    final camera = _camera, embedder = _embedder, prep = _preprocessor;
-    if (camera == null || embedder == null || prep == null) return null;
+    final camera = _camera, pipeline = _pipeline;
+    if (camera == null || pipeline == null) return null;
 
     final photo = await camera.takePicture();
-
-    final detectWatch = Stopwatch()..start();
-    final faces = await _detector.processImage(
-      InputImage.fromFilePath(photo.path),
-    );
-    detectWatch.stop();
-    if (faces.isEmpty) {
-      _toast('Wajah tidak terdeteksi. Coba lagi dengan cahaya lebih terang.');
-      return null;
+    // Prototipe tetap menerima beberapa wajah dan memakai yang terbesar.
+    final result = await pipeline.fromPhoto(photo, requireSingleFace: false);
+    switch (result.failure) {
+      case CaptureFailure.noFace:
+        _toast('Wajah tidak terdeteksi. Coba lagi dengan cahaya lebih terang.');
+      case CaptureFailure.unreadable:
+        _toast('Foto tidak bisa dibaca.');
+      case CaptureFailure.multipleFaces:
+      case null:
+        break;
     }
-    // Wajah terbesar = orang yang paling dekat ke kamera.
-    final face = faces.reduce(
-      (a, b) =>
-          a.boundingBox.width * a.boundingBox.height >=
-              b.boundingBox.width * b.boundingBox.height
-          ? a
-          : b,
-    );
-
-    final prepareWatch = Stopwatch()..start();
-    final decoded = img.decodeImage(await photo.readAsBytes());
-    if (decoded == null) {
-      _toast('Foto tidak bisa dibaca.');
-      return null;
-    }
-    // Putar sesuai EXIF agar sejajar dengan koordinat dari ML Kit.
-    final upright = img.bakeOrientation(decoded);
-    final box = face.boundingBox;
-    final crop = prep.cropFace(
-      upright,
-      FaceBox(box.left, box.top, box.width, box.height),
-    );
-    final input = prep.toInput(crop);
-    prepareWatch.stop();
-
-    final modelWatch = Stopwatch()..start();
-    final embedding = embedder.embed(input);
-    modelWatch.stop();
-
-    return _Analysis(
-      embedding: embedding,
-      input: input,
-      cropPng: img.encodePng(crop),
-      face: face,
-      faceCount: faces.length,
-      detectMs: detectWatch.elapsedMilliseconds,
-      prepareMs: prepareWatch.elapsedMilliseconds,
-      modelMs: modelWatch.elapsedMilliseconds,
-    );
+    return result.capture;
   }
 
   Future<void> _run(Future<void> Function() task) async {

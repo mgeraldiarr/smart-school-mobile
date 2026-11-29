@@ -11,6 +11,9 @@ import 'face_math.dart';
 class FaceEmbedder {
   static const modelAsset = 'assets/models/mobilefacenet.tflite';
 
+  /// Harus sama dengan `face.model_version` di backend. Ganti bila model diganti.
+  static const modelVersion = 'mobilefacenet-v1';
+
   final Interpreter _interpreter;
   final int inputSize;
   final int embeddingLength;

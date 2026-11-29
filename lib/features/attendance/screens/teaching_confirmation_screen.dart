@@ -1,14 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import 'face_scan_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
+import '../../teacher/providers/teacher_provider.dart';
 
 // CLASS HALAMAN KONFIRMASI MENGAJAR
-class TeachingConfirmationScreen extends StatelessWidget {
+// Menekan tombol mencatat kehadiran guru di server (POST /teacher/attendance/start),
+// lalu membuka pemindai wajah untuk presensi siswa.
+class TeachingConfirmationScreen extends StatefulWidget {
   final TeacherSchedule schedule;
 
   const TeachingConfirmationScreen({super.key, required this.schedule});
+
+  @override
+  State<TeachingConfirmationScreen> createState() => _TeachingConfirmationScreenState();
+}
+
+class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen> {
+  bool _saving = false;
+  String? _error;
+
+  TeacherSchedule get schedule => widget.schedule;
+
+  Future<void> _confirm() async {
+    // Sudah dikonfirmasi sebelumnya: langsung ke presensi siswa.
+    if (schedule.isStarted) return _openScanner();
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await context.read<TeacherProvider>().startTeaching(schedule);
+    if (!mounted) return;
+    if (!result.ok) {
+      setState(() {
+        _saving = false;
+        _error = result.message;
+      });
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(result.message), behavior: SnackBarBehavior.floating),
+    );
+    _openScanner();
+  }
+
+  void _openScanner() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => FaceScanScreen(schedule: schedule)),
+    );
+  }
+
+  String _statusText(DateTime now) {
+    if (schedule.isStarted) {
+      return 'Guru Hadir  •  dikonfirmasi ${schedule.confirmedAt!.substring(0, 5).replaceAll(':', '.')}';
+    }
+    if (!schedule.isStartWindowOpen(now)) {
+      final opens = schedule.startMinutes - TeacherSchedule.startEarlyMinutes;
+      final hh = (opens ~/ 60).toString().padLeft(2, '0');
+      final mm = (opens % 60).toString().padLeft(2, '0');
+      return now.hour * 60 + now.minute < opens
+          ? 'Konfirmasi dibuka pukul $hh.$mm'
+          : 'Jam pelajaran sudah selesai';
+    }
+    return schedule.presence == TeacherPresence.unavailable
+        ? 'Anda sudah melapor berhalangan; konfirmasi bila tetap mengajar'
+        : 'Belum dikonfirmasi';
+  }
 
   // WIDGET UNTUK MENAMPILKAN BARIS DETAIL JADWAL
   Widget detailRow(String label, String value, {bool last = false}) {
@@ -43,10 +104,12 @@ class TeachingConfirmationScreen extends StatelessWidget {
   // FUNGSI UNTUK MEMBANGUN HALAMAN
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
     final today = DateFormat(
       'EEEE, d MMMM yyyy',
       'id_ID',
-    ).format(DateTime.now());
+    ).format(now);
+    final canPress = !_saving && (schedule.isStarted || schedule.isStartWindowOpen(now));
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FD),
@@ -182,6 +245,8 @@ class TeachingConfirmationScreen extends StatelessWidget {
                           detailRow('Mata Pelajaran', schedule.subjectName),
                           detailRow('Kelas', schedule.className),
                           detailRow('Jam', schedule.timeRange),
+                          if (schedule.isSubstitute)
+                            detailRow('Menggantikan', schedule.originalTeacherName ?? '-'),
                           detailRow('Tanggal', today, last: true),
                         ],
                       ),
@@ -197,16 +262,18 @@ class TeachingConfirmationScreen extends StatelessWidget {
                         color: const Color(0xFFE8F2FF),
                         borderRadius: BorderRadius.circular(15),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.info_outline, color: Color(0xFF1971D0)),
-                          SizedBox(width: 10),
+                          const Icon(Icons.info_outline, color: Color(0xFF1971D0)),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Siap memulai pembelajaran? '
-                              'Status kehadiran Anda akan dicatat '
-                              'saat dikonfirmasi.',
-                              style: TextStyle(
+                              schedule.isStarted
+                                  ? 'Kehadiran Anda sudah tercatat. Lanjutkan presensi siswa.'
+                                  : 'Siap memulai pembelajaran? Kehadiran Anda dicatat saat dikonfirmasi. '
+                                      'Konfirmasi dibuka ${TeacherSchedule.startEarlyMinutes} menit sebelum '
+                                      'pelajaran dimulai sampai jam selesai.',
+                              style: const TextStyle(
                                 fontSize: 10,
                                 color: Color(0xFF286FC2),
                               ),
@@ -216,22 +283,23 @@ class TeachingConfirmationScreen extends StatelessWidget {
                       ),
                     ),
 
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 11.5, color: Color(0xFFC62828)),
+                      ),
+                    ],
+
                     const SizedBox(height: 18),
 
-                    // TOMBOL KONFIRMASI MENUJU PAGE 7
+                    // TOMBOL KONFIRMASI: CATAT KEHADIRAN GURU LALU BUKA PEMINDAI
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  FaceScanScreen(schedule: schedule),
-                            ),
-                          );
-                        },
+                        onPressed: canPress ? _confirm : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF1971D0),
                           foregroundColor: Colors.white,
@@ -239,14 +307,21 @@ class TeachingConfirmationScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.check, size: 18),
-                            SizedBox(width: 10),
+                            if (_saving)
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            else
+                              const Icon(Icons.check, size: 18),
+                            const SizedBox(width: 10),
                             Text(
-                              'Konfirmasi Mulai Mengajar',
-                              style: TextStyle(
+                              schedule.isStarted ? 'Lanjutkan Presensi Siswa' : 'Konfirmasi Mulai Mengajar',
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -265,20 +340,22 @@ class TeachingConfirmationScreen extends StatelessWidget {
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
+                          decoration: BoxDecoration(
+                            color: schedule.isStarted ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Guru Hadir  •  Pembelajaran Sedang Berlangsung',
+                        Flexible(
+                          child: Text(
+                          _statusText(now),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                             color: Color(0xFF64748B),
                           ),
+                        ),
                         ),
                       ],
                     ),

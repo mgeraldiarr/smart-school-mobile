@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import 'unavailable_report_success_screen.dart';
 import '../models/teacher_schedule.dart';
+import '../providers/teacher_provider.dart';
 
 class TeacherUnavailableScreen extends StatefulWidget {
   final TeacherSchedule schedule;
@@ -64,18 +66,36 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
     });
   }
 
-  void _handleSubmit() {
+  bool _sending = false;
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+        backgroundColor: AppColors.dangerRed,
+      ),
+    );
+  }
+
+  /// POST /teacher/attendance/unavailable. Admin lalu menunjuk pengganti di web.
+  Future<void> _handleSubmit() async {
+    if (_sending) return;
     final note = _noteController.text.trim();
     if (note.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Harap isi keterangan ketidakhadiran Anda.',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
-          ),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
+      _showError('Harap isi keterangan ketidakhadiran Anda.');
+      return;
+    }
+
+    setState(() => _sending = true);
+    final result = await context.read<TeacherProvider>().reportUnavailable(
+      widget.schedule,
+      reason: _selectedReason,
+      note: note,
+    );
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!result.ok) {
+      _showError(result.message);
       return;
     }
 
@@ -414,7 +434,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Wali murid akan diberi tahu',
+                  'Admin akan menunjuk guru pengganti',
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -423,7 +443,8 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Informasi ini akan dikirim kepada wali murid siswa kelas $_cleanClassName.',
+                  'Laporan dikirim ke admin sekolah. Setelah pengganti ditunjuk, '
+                  'wali murid kelas $_cleanClassName menerima notifikasi.',
                   style: GoogleFonts.poppins(
                     fontSize: 11.5,
                     color: const Color(0xFF9A5212),
@@ -462,14 +483,20 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: _handleSubmit,
-                  icon: const Icon(
-                    Icons.send_outlined,
-                    size: 19,
-                    color: Colors.white,
-                  ),
+                  onPressed: _sending ? null : _handleSubmit,
+                  icon: _sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(
+                          Icons.send_outlined,
+                          size: 19,
+                          color: Colors.white,
+                        ),
                   label: Text(
-                    'Kirim Informasi',
+                    _sending ? 'Mengirim...' : 'Kirim Informasi',
                     style: GoogleFonts.poppins(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,

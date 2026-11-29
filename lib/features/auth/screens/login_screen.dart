@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../admin/screens/admin_home_screen.dart';
 import '../../parent/screens/parent_home_screen.dart';
 import '../../teacher/screens/teacher_home_screen.dart';
 import '../providers/auth_provider.dart';
@@ -16,9 +17,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // NUPTK minimal 16 digit (data seeder 18 digit), NISM siswa jauh lebih pendek
-  static const int _nuptkMinLength = 16;
-
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -36,29 +34,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final auth = context.read<AuthProvider>();
     final navigator = Navigator.of(context);
-    final identifier = _identifierController.text.trim();
-    final password = _passwordController.text;
-    final isTeacher = identifier.length >= _nuptkMinLength;
-
-    bool success = false;
-    if (isTeacher) {
-      success = await auth.loginTeacher(nuptk: identifier, password: password);
-    } else {
-      success = await auth.loginParent(nis: identifier, password: password);
-    }
-
+    final success = await auth.login(
+      identifier: _identifierController.text.trim(),
+      password: _passwordController.text,
+    );
     if (!success || !mounted) return;
 
-    if (isTeacher) {
-      navigator.pushReplacement(
-        MaterialPageRoute(builder: (_) => const TeacherHomeScreen()),
+    // Tujuan mengikuti peran dari server, sama seperti splash saat auto-login.
+    final Widget? home = switch (auth.userRole) {
+      'teacher' => const TeacherHomeScreen(),
+      'parent' => const ParentHomeScreen(),
+      'admin' => const AdminHomeScreen(),
+      _ => null,
+    };
+    if (home == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Peran akun tidak dikenali. Hubungi admin sekolah.')),
       );
+      await auth.logout();
       return;
     }
 
-    navigator.pushReplacement(
-      MaterialPageRoute(builder: (_) => const ParentHomeScreen()),
-    );
+    navigator.pushReplacement(MaterialPageRoute(builder: (_) => home));
   }
 
   void _showHelpInfo() {
@@ -582,8 +579,11 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 8),
             TextFormField(
               controller: _identifierController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              // Bukan khusus angka: admin login dengan username (huruf).
+              keyboardType: TextInputType.visiblePassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.none,
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 color: AppColors.textDark,

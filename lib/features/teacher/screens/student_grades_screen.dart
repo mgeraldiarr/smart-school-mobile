@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/student_grade.dart';
-import 'input_grade_screen.dart';
+import '../providers/grade_provider.dart';
+import 'student_grade_detail_screen.dart';
 
+/// Rekap nilai siswa per kelas+mapel yang diajar guru (data dari server).
 class StudentGradesScreen extends StatefulWidget {
   const StudentGradesScreen({super.key});
 
@@ -11,371 +14,251 @@ class StudentGradesScreen extends StatefulWidget {
 }
 
 class _StudentGradesScreenState extends State<StudentGradesScreen> {
-  // TODO(api): ganti dengan data dari ApiConstants.teacherGrades
-  static const String _className = '8A';
-  static const String _subject = 'Matematika';
-  static const String _semester = 'Ganjil 2026/2027';
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<GradeProvider>().load());
+  }
 
-  // Data dummy siswa & nilainya
-  final List<StudentGrade> _students = [
-    const StudentGrade(
-      id: 1,
-      name: 'Ahmad Rizki',
-      nis: '20260001',
-      className: _className,
-      uts: 85,
-      uas: 90,
-    ),
-    const StudentGrade(
-      id: 2,
-      name: 'Budi Santoso',
-      nis: '20260002',
-      className: _className,
-      uts: 78,
-      uas: 84,
-    ),
-    const StudentGrade(
-      id: 3,
-      name: 'Dinda Putri',
-      nis: '20260003',
-      className: _className,
-      uts: 92,
-      uas: 95,
-    ),
-    const StudentGrade(
-      id: 4,
-      name: 'Rizki Fajar',
-      nis: '20260004',
-      className: _className,
-      uts: 80,
-      uas: 82,
-    ),
-  ];
-
-  /// Buka halaman Input Nilai, lalu perbarui daftar dengan hasil yang dikembalikan.
-  Future<void> _openInputGrade(int index) async {
-    final updated = await Navigator.of(context).push<StudentGrade>(
-      MaterialPageRoute(
-        builder: (_) => InputGradeScreen(
-          grade: _students[index],
-          subject: _subject,
-          semester: _semester,
-          // TODO(api): kirim updated.toJson() ke ApiConstants.teacherGrades di sini.
-          // Bila request melempar error, halaman Input Nilai menampilkan pesan gagal.
-        ),
-      ),
-    );
-
-    if (updated == null || !mounted) return; // Pengguna menekan kembali
-
-    setState(() => _students[index] = updated);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Nilai ${updated.name} berhasil diperbarui!')),
+  Future<void> _openStudent(StudentGradeSummary row) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => StudentGradeDetailScreen(studentId: row.studentId)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final grades = context.watch<GradeProvider>();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FD),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Bagian Header Atas
           Container(
             width: double.infinity,
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
-            child: SafeArea(
+            child: const SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                padding: EdgeInsets.fromLTRB(20, 14, 20, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Nilai Siswa",
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          "Kelola hasil belajar siswa",
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Nilai Siswa',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
                     ),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF3FE),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.bar_chart_rounded,
-                        color: Color(0xFF1A6FCC),
-                      ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Nilai Tugas, UTS, dan UAS per kelas yang Anda ajar',
+                      style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 3 Kotak Filter Informasi (Kelas, Mapel, Semester)
-                    Row(
-                      children: [
-                        Expanded(child: _buildInfoCard("Kelas", _className)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _buildInfoCard("Mapel", _subject)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _buildInfoCard("Semester", "Ganjil")),
-                      ],
+            child: RefreshIndicator(
+              onRefresh: grades.load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                children: _buildBody(grades),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildBody(GradeProvider grades) {
+    if (grades.isLoading && grades.assignments.isEmpty) {
+      return const [SizedBox(height: 120), Center(child: CircularProgressIndicator())];
+    }
+    if (grades.errorMessage != null && grades.rows.isEmpty) {
+      return [_message(Icons.cloud_off_outlined, grades.errorMessage!, onRetry: grades.load)];
+    }
+    if (grades.assignments.isEmpty) {
+      return [
+        _message(
+          Icons.event_busy_outlined,
+          'Anda belum punya jadwal mengajar. Jadwal diatur admin sekolah di web.',
+        ),
+      ];
+    }
+
+    return [
+      DropdownButtonFormField<TeachingAssignment>(
+        initialValue: grades.selected,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: 'Kelas · Mata pelajaran',
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        items: [
+          for (final a in grades.assignments) DropdownMenuItem(value: a, child: Text(a.label)),
+        ],
+        onChanged: (a) {
+          if (a != null) grades.select(a);
+        },
+      ),
+      const SizedBox(height: 18),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Daftar Nilai',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E293B)),
+          ),
+          Text(
+            '${grades.rows.length} siswa',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF1976D2), fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      if (grades.isLoading)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (grades.rows.isEmpty)
+        _message(Icons.groups_outlined, 'Belum ada siswa aktif di kelas ini.')
+      else
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Column(
+            children: [
+              const _HeaderRow(),
+              Divider(height: 1, color: Colors.grey.shade200),
+              for (final (i, row) in grades.rows.indexed) ...[
+                if (i > 0) Divider(height: 1, color: Colors.grey.shade200),
+                _StudentRow(number: i + 1, row: row, onTap: () => _openStudent(row)),
+              ],
+            ],
+          ),
+        ),
+    ];
+  }
+
+  Widget _message(IconData icon, String text, {VoidCallback? onRetry}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 12),
+      child: Column(
+        children: [
+          Icon(icon, size: 48, color: Colors.grey.shade400),
+          const SizedBox(height: 12),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+          if (onRetry != null) ...[
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+const _headerStyle = TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600);
+
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(child: Text('Siswa', style: _headerStyle)),
+          SizedBox(width: 44, child: Text('Tugas', textAlign: TextAlign.center, style: _headerStyle)),
+          SizedBox(width: 40, child: Text('UTS', textAlign: TextAlign.center, style: _headerStyle)),
+          SizedBox(width: 40, child: Text('UAS', textAlign: TextAlign.center, style: _headerStyle)),
+          SizedBox(width: 44, child: Text('Akhir', textAlign: TextAlign.center, style: _headerStyle)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StudentRow extends StatelessWidget {
+  final int number;
+  final StudentGradeSummary row;
+  final VoidCallback onTap;
+
+  const _StudentRow({required this.number, required this.row, required this.onTap});
+
+  String _score(double? value) => value == null ? '-' : formatScore(value);
+
+  @override
+  Widget build(BuildContext context) {
+    const scoreStyle = TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontSize: 13);
+    final finalAverage = row.finalAverage;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE3F2FD),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    const SizedBox(height: 20),
-
-                    // Header Daftar Nilai & Jumlah Siswa
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
-                        Text(
-                          "Daftar Nilai",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "32 siswa",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF1976D2),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$number',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontSize: 12),
                     ),
-                    const SizedBox(height: 10),
-
-                    // Tabel / Container Daftar Nilai Siswa
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Column(
-                        children: [
-                          // Header Kolom Tabel (Siswa, UTS, UAS)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              children: const [
-                                Expanded(
-                                  flex: 5,
-                                  child: Text(
-                                    "Siswa",
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 45,
-                                  child: Text(
-                                    "UTS",
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: 16),
-                                SizedBox(
-                                  width: 45,
-                                  child: Text(
-                                    "UAS",
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: 32),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: Colors.grey.shade200),
-
-                          // List Item Siswa
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: _students.length,
-                            separatorBuilder: (context, index) =>
-                                Divider(height: 1, color: Colors.grey.shade200),
-                            itemBuilder: (context, index) {
-                              final student = _students[index];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                child: Row(
-                                  children: [
-                                    // Nomor Absen & Nama Siswa
-                                    Expanded(
-                                      flex: 5,
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFE3F2FD),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            alignment: Alignment.center,
-                                            child: Text(
-                                              "${student.id}",
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF1976D2),
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              student.name,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13,
-                                                color: Color(0xFF1E293B),
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                    // Nilai UTS
-                                    SizedBox(
-                                      width: 45,
-                                      child: Text(
-                                        "${student.uts}",
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF1976D2),
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-
-                                    // Nilai UAS
-                                    SizedBox(
-                                      width: 45,
-                                      child: Text(
-                                        "${student.uas}",
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF1976D2),
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-
-                                    // Tombol Edit (Ikon Pensil)
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 18,
-                                        color: Color(0xFF1976D2),
-                                      ),
-                                      onPressed: () => _openInputGrade(index),
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.only(left: 12),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      row.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: 44, child: Text(_score(row.averageOf(AssessmentType.tugas)), textAlign: TextAlign.center, style: scoreStyle)),
+            SizedBox(width: 40, child: Text(_score(row.averageOf(AssessmentType.uts)), textAlign: TextAlign.center, style: scoreStyle)),
+            SizedBox(width: 40, child: Text(_score(row.averageOf(AssessmentType.uas)), textAlign: TextAlign.center, style: scoreStyle)),
+            SizedBox(
+              width: 44,
+              child: Text(
+                _score(finalAverage),
+                textAlign: TextAlign.center,
+                style: scoreStyle.copyWith(
+                  color: finalAverage == null
+                      ? Colors.grey
+                      : finalAverage < GradePredicate.b.minAverage
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF2E7D32),
                 ),
               ),
             ),
           ],
         ),
-      );
-  }
-
-  // Helper Widget untuk Kotak Info Atas
-  Widget _buildInfoCard(String title, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 10,
-              color: Colors.grey,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1E293B),
-            ),
-          ),
-        ],
       ),
     );
   }

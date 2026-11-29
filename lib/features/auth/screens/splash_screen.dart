@@ -3,13 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../admin/screens/admin_home_screen.dart';
 import '../../parent/screens/parent_home_screen.dart';
 import '../../teacher/screens/teacher_home_screen.dart';
 import '../providers/auth_provider.dart';
 import 'login_screen.dart';
 
 /// Tujuan setelah splash, dipisah dari UI supaya mudah dites.
-enum StartDestination { login, teacherHome, parentHome }
+enum StartDestination { login, teacherHome, parentHome, adminHome }
 
 StartDestination startDestinationFor({
   required bool isLoggedIn,
@@ -19,6 +20,7 @@ StartDestination startDestinationFor({
   return switch (role) {
     'teacher' => StartDestination.teacherHome,
     'parent' => StartDestination.parentHome,
+    'admin' => StartDestination.adminHome,
     _ => StartDestination.login, // Peran tak dikenal: minta login ulang.
   };
 }
@@ -79,6 +81,7 @@ class _SplashScreenState extends State<SplashScreen>
     final Widget next = switch (destination) {
       StartDestination.teacherHome => const TeacherHomeScreen(),
       StartDestination.parentHome => const ParentHomeScreen(),
+      StartDestination.adminHome => const AdminHomeScreen(),
       StartDestination.login => const LoginScreen(),
     };
 

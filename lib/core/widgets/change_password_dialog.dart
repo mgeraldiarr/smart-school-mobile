@@ -1,7 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../constants/api_constants.dart';
 import '../constants/app_colors.dart';
+import '../network/api_service.dart';
 import 'app_dialog.dart';
 
 /// Dialog ubah kata sandi untuk guru dan wali murid.
@@ -37,10 +40,35 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     super.dispose();
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    // TODO(api): kirim ke endpoint ubah kata sandi (belum ada di ApiConstants).
-    Navigator.of(context).pop(true);
+  bool _saving = false;
+  String? _serverError;
+
+  /// POST /auth/change-password. Sesi di perangkat lain diakhiri oleh server.
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _serverError = null;
+    });
+    try {
+      await ApiService().post(ApiConstants.changePassword, data: {
+        'current_password': _oldController.text,
+        'password': _newController.text,
+        'password_confirmation': _confirmController.text,
+      });
+      if (mounted) Navigator.of(context).pop(true);
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      final errors = body is Map ? body['errors'] : null;
+      setState(() {
+        _saving = false;
+        _serverError = errors is Map && errors.isNotEmpty
+            ? (errors.values.first as List).first.toString()
+            : body is Map && body['message'] is String
+                ? body['message'] as String
+                : 'Gagal mengubah kata sandi. Periksa koneksi ke server.';
+      });
+    }
   }
 
   @override
@@ -93,11 +121,22 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                     ? 'Konfirmasi kata sandi tidak cocok.'
                     : null,
               ),
+              if (_serverError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _serverError!,
+                  style: GoogleFonts.poppins(fontSize: 12, color: AppColors.dangerRed),
+                ),
+              ],
+              if (_saving) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(),
+              ],
             ],
           ),
         ),
       ),
-      actions: dialogActions(context, _save),
+      actions: dialogActions(context, () => _save()),
     );
   }
 }
