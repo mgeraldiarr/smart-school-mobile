@@ -22,12 +22,26 @@ enum AttendanceStatus {
       values.firstWhere((s) => s.apiValue == value, orElse: () => belumAbsen);
 }
 
+/// Keterangan singkat satu catatan presensi. Jam masuk hanya bermakna untuk
+/// Hadir; untuk status lain jam itu hanyalah waktu pencatatan.
+String? attendanceNote(AttendanceStatus status, String? method, String? checkInTime) {
+  if (method == 'auto_close') return 'Alpa otomatis (tidak diabsen)';
+  if (status != AttendanceStatus.hadir) return null;
+  final parts = [
+    if (checkInTime != null) 'masuk ${checkInTime.length >= 5 ? checkInTime.substring(0, 5) : checkInTime}',
+    if (method == 'face_scan') 'pindai wajah',
+  ];
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
 class StudentAttendance {
   final int studentId;
   final String nis;
   final String name;
   final AttendanceStatus status;
   final String? method; // face_scan, manual_teacher, auto_close
+
+  String? get note => attendanceNote(status, method, checkInTime);
   final String? checkInTime;
 
   const StudentAttendance({

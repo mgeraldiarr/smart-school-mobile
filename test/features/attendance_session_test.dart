@@ -45,6 +45,7 @@ class FakeApi extends ApiService {
 }
 
 void main() {
+  autoCloseTests();
   test('status presensi memakai enum resmi backend', () {
     expect(AttendanceStatus.fromApi('Belum_Absen'), AttendanceStatus.belumAbsen);
     expect(AttendanceStatus.fromApi('Alpa'), AttendanceStatus.alpa);
@@ -89,5 +90,15 @@ void main() {
     c.setStatus(21, AttendanceStatus.hadir);
 
     expect(c.pendingCount, 0);
+  });
+}
+
+void autoCloseTests() {
+  test('jam masuk hanya untuk Hadir; Alpa otomatis diberi label', () {
+    expect(attendanceNote(AttendanceStatus.hadir, 'face_scan', '07:05'), 'masuk 07:05 • pindai wajah');
+    expect(attendanceNote(AttendanceStatus.hadir, 'manual_teacher', '07:20'), 'masuk 07:20');
+    expect(attendanceNote(AttendanceStatus.alpa, 'auto_close', '08:00'), 'Alpa otomatis (tidak diabsen)');
+    expect(attendanceNote(AttendanceStatus.sakit, 'manual_teacher', '09:10'), isNull);
+    expect(attendanceNote(AttendanceStatus.belumAbsen, null, null), isNull);
   });
 }

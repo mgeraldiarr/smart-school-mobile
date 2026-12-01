@@ -349,7 +349,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
     final detail = [
       lesson.actualTeacher,
       lesson.timeRange,
-      if (showCheckIn && lesson.checkInTime != null) 'masuk ${lesson.checkInTime}',
+      if (showCheckIn) ?lesson.attendanceInfo,
     ].join(' • ');
     final teacherNote = lesson.teacherNote;
     final noteColor = lesson.teacherStatus == TeacherPresence.present ? AppColors.successGreen : AppColors.warningOrange;

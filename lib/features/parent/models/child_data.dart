@@ -58,6 +58,9 @@ class ChildLesson {
 
   String get timeRange => '$start - $end';
 
+  /// "masuk 07:05 • pindai wajah", "Alpa otomatis (tidak diabsen)", atau null.
+  String? get attendanceInfo => attendanceNote(status, method, checkInTime);
+
   /// Guru yang benar-benar mengajar hari ini.
   String get actualTeacher => substituteTeacher ?? teacher;
 

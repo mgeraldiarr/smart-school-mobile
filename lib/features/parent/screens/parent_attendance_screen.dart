@@ -187,7 +187,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                     children: [
                       Text(r.subject, style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600)),
                       Text(
-                        [r.timeRange, if (r.checkInTime != null) 'masuk ${r.checkInTime}'].join(' • '),
+                        [r.timeRange, ?r.attendanceInfo].join(' • '),
                         style: GoogleFonts.poppins(fontSize: 11, color: AppColors.slateMuted),
                       ),
                     ],

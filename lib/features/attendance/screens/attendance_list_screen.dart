@@ -157,8 +157,7 @@ class _StudentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final detail = [
       'NIS ${student.nis}',
-      if (student.checkInTime != null) 'masuk ${student.checkInTime}',
-      if (student.byFaceScan) 'pindai wajah',
+      ?student.note,
     ].join(' • ');
 
     return Card(
