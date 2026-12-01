@@ -36,10 +36,12 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ==========================================
-  // 1. LOGIN GURU (NUPTK)
+  // 1. LOGIN TERPADU (NUPTK / NIS / USERNAME ADMIN)
   // ==========================================
-  Future<bool> loginTeacher({
-    required String nuptk,
+  // Server yang menentukan peran dari identifier; aplikasi tidak menebak
+  // dari panjang angka. Peran dibaca dari data.user.role.
+  Future<bool> login({
+    required String identifier,
     required String password,
   }) async {
     _setLoading(true);
@@ -47,66 +49,32 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final response = await _apiService.post(
-        ApiConstants.teacherLogin,
-        data: {'nuptk': nuptk.trim(), 'password': password},
+        ApiConstants.login,
+        data: {'identifier': identifier.trim(), 'password': password},
       );
 
-      if (response.statusCode == 200) {
-        final data = response.data['data'];
-        final token = data['token'];
-
-        await _apiService.saveSession(token: token, role: 'teacher');
-        await _apiService.saveUserData(data);
-        _userData = data;
-        _userRole = 'teacher';
-
+      final data = response.data['data'] as Map<String, dynamic>;
+      final role = (data['user'] as Map<String, dynamic>?)?['role'] as String?;
+      if (role == null) {
+        _errorMessage = 'Respons server tidak dikenali. Silakan coba lagi.';
         _setLoading(false);
-        return true;
+        return false;
       }
+
+      await _apiService.saveSession(token: data['token'] as String, role: role);
+      await _apiService.saveUserData(data);
+      _userData = data;
+      _userRole = role;
+
+      _setLoading(false);
+      return true;
     } on DioException catch (e) {
-      _errorMessage =
-          e.response?.data['message'] ??
-          'Gagal masuk. Periksa NUPTK dan kata sandi Anda.';
-    } catch (e) {
-      _errorMessage = 'Terjadi kesalahan sistem. Silakan coba lagi.';
-    }
-
-    _setLoading(false);
-    return false;
-  }
-
-  // ==========================================
-  // 2. LOGIN ORANG TUA (NIS MURID)
-  // ==========================================
-  Future<bool> loginParent({
-    required String nis,
-    required String password,
-  }) async {
-    _setLoading(true);
-    _errorMessage = null;
-
-    try {
-      final response = await _apiService.post(
-        ApiConstants.parentLogin,
-        data: {'nis': nis.trim(), 'password': password},
-      );
-
-      if (response.statusCode == 200) {
-        final data = response.data['data'];
-        final token = data['token'];
-
-        await _apiService.saveSession(token: token, role: 'parent');
-        await _apiService.saveUserData(data);
-        _userData = data;
-        _userRole = 'parent';
-
-        _setLoading(false);
-        return true;
-      }
-    } on DioException catch (e) {
-      _errorMessage =
-          e.response?.data['message'] ??
-          'Gagal masuk. Periksa NIS Murid dan kata sandi Anda.';
+      final body = e.response?.data;
+      _errorMessage = body is Map && body['message'] is String
+          ? body['message'] as String
+          : e.response == null
+              ? 'Tidak bisa terhubung ke server. Periksa koneksi internet.'
+              : 'NUPTK/NIS atau kata sandi salah.';
     } catch (e) {
       _errorMessage = 'Terjadi kesalahan sistem. Silakan coba lagi.';
     }

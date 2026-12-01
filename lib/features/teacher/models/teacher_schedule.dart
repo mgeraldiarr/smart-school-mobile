@@ -1,6 +1,25 @@
 enum ScheduleStatus { upcoming, ongoing, finished }
 
+/// Status kehadiran guru untuk satu jadwal pada satu tanggal (kontrak API §1).
+enum TeacherPresence {
+  notConfirmed('Belum_Konfirmasi', 'Belum Konfirmasi'),
+  present('Hadir', 'Guru Hadir'),
+  unavailable('Berhalangan', 'Berhalangan'),
+  substituted('Digantikan', 'Digantikan');
+
+  final String apiValue;
+  final String label;
+
+  const TeacherPresence(this.apiValue, this.label);
+
+  static TeacherPresence fromApi(String? value) =>
+      values.firstWhere((p) => p.apiValue == value, orElse: () => notConfirmed);
+}
+
 class TeacherSchedule {
+  /// Konfirmasi mulai mengajar dibuka sekian menit sebelum jam mulai.
+  static const startEarlyMinutes = 15;
+
   final int id;
   final int classId;
   final String className;
@@ -9,6 +28,13 @@ class TeacherSchedule {
   final String dayOfWeek;
   final String startTime; // Format "HH:mm" dari backend
   final String endTime;
+
+  // Hanya terisi bila jadwal diminta dengan ?date= (jadwal hari ini).
+  final bool isSubstitute;
+  final String? originalTeacherName;
+  final String? substituteTeacherName;
+  final TeacherPresence presence;
+  final String? confirmedAt; // "07:28:40"
 
   const TeacherSchedule({
     required this.id,
@@ -19,6 +45,11 @@ class TeacherSchedule {
     required this.dayOfWeek,
     required this.startTime,
     required this.endTime,
+    this.isSubstitute = false,
+    this.originalTeacherName,
+    this.substituteTeacherName,
+    this.presence = TeacherPresence.notConfirmed,
+    this.confirmedAt,
   });
 
   factory TeacherSchedule.fromJson(Map<String, dynamic> json) {
@@ -31,6 +62,11 @@ class TeacherSchedule {
       dayOfWeek: json['day_of_week'] as String? ?? '',
       startTime: json['start_time'] as String,
       endTime: json['end_time'] as String,
+      isSubstitute: json['is_substitute'] == true,
+      originalTeacherName: json['original_teacher_name'] as String?,
+      substituteTeacherName: json['substitute_teacher_name'] as String?,
+      presence: TeacherPresence.fromApi(json['teacher_attendance_status'] as String?),
+      confirmedAt: json['confirmed_at'] as String?,
     );
   }
 
@@ -41,6 +77,20 @@ class TeacherSchedule {
   // Tampilan jam ala Indonesia: "07.00 - 08.30"
   String get timeRange =>
       '${startTime.replaceAll(':', '.')} - ${endTime.replaceAll(':', '.')}';
+
+  /// Guru sudah menekan "Konfirmasi Mulai Mengajar".
+  bool get isStarted => confirmedAt != null;
+
+  /// Jadwal milik guru ini, tapi hari ini diajar guru pengganti.
+  bool get handedOver => !isSubstitute && presence == TeacherPresence.substituted;
+
+  bool isStartWindowOpen(DateTime now) {
+    final minutes = now.hour * 60 + now.minute;
+    return minutes >= startMinutes - startEarlyMinutes && minutes <= endMinutes;
+  }
+
+  bool canReportUnavailable(DateTime now) =>
+      !isSubstitute && !isStarted && !handedOver && now.hour * 60 + now.minute <= endMinutes;
 
   ScheduleStatus statusAt(DateTime now) {
     final nowMinutes = now.hour * 60 + now.minute;

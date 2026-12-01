@@ -4,8 +4,12 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/constants/app_colors.dart';
+import 'features/admin/providers/admin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/splash_screen.dart';
+import 'features/notifications/providers/notification_provider.dart';
+import 'features/parent/providers/parent_provider.dart';
+import 'features/teacher/providers/grade_provider.dart';
 import 'features/teacher/providers/teacher_provider.dart';
 
 Future<void> main() async {
@@ -24,6 +28,10 @@ class SmartSchoolApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => TeacherProvider()),
+        ChangeNotifierProvider(create: (_) => AdminProvider()),
+        ChangeNotifierProvider(create: (_) => GradeProvider()),
+        ChangeNotifierProvider(create: (_) => ParentProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: MaterialApp(
         title: 'Smart School',

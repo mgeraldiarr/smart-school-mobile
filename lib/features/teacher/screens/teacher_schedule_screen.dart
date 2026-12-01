@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
-import '../models/weekly_schedule.dart';
+import '../models/teacher_schedule.dart';
+import '../providers/teacher_provider.dart';
 
+/// Jadwal mengajar mingguan guru. Datanya dari server (diatur admin di web),
+/// dimuat saat tab dibuka, saat aplikasi kembali dibuka, dan saat ditarik.
 class TeacherScheduleScreen extends StatefulWidget {
   const TeacherScheduleScreen({super.key});
 
@@ -9,132 +14,51 @@ class TeacherScheduleScreen extends StatefulWidget {
   State<TeacherScheduleScreen> createState() => _TeacherScheduleScreenState();
 }
 
-class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
-  int _selectedDayIndex = 0;
+class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
+    with WidgetsBindingObserver {
+  static const _shortDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
-  // Data Dummy Berbeda Tiap Hari
-  final List<DaySchedule> _weeklySchedules = [
-    DaySchedule(
-      dayName: "Sen",
-      dateNum: "5",
-      lessons: [
-        Lesson(
-          time: "07.00 - 08.30",
-          subject: "Matematika",
-          teacher: "Pak Ahmad",
-          status: "Mengajar",
-        ),
-        Lesson(
-          time: "08.30 - 09.30",
-          subject: "Bahasa Indonesia",
-          teacher: "Pak Budi",
-          status: "Mengajar",
-        ),
-      ],
-    ),
-    DaySchedule(
-      dayName: "Sel",
-      dateNum: "6",
-      lessons: [
-        Lesson(
-          time: "07.00 - 08.30",
-          subject: "PPKn",
-          teacher: "Pak Joko",
-          status: "Mengajar",
-        ),
-        Lesson(
-          time: "08.30 - 10.00",
-          subject: "IPS Terpadu",
-          teacher: "Bu Ani",
-          status: "Mengajar",
-        ),
-      ],
-    ),
-    DaySchedule(
-      dayName: "Rab",
-      dateNum: "7",
-      lessons: [
-        Lesson(
-          time: "07.00 - 08.30",
-          subject: "Bahasa Inggris",
-          teacher: "Bu Rina",
-          status: "Mengajar",
-        ),
-        Lesson(
-          time: "08.30 - 10.00",
-          subject: "Seni Budaya",
-          teacher: "Pak Dedi",
-          status: "Terjadwal",
-        ),
-      ],
-    ),
-    DaySchedule(
-      dayName: "Kam",
-      dateNum: "8",
-      lessons: [
-        Lesson(
-          time: "07.00 - 08.30",
-          subject: "Informatika",
-          teacher: "Bu Maya",
-          status: "Mengajar",
-        ),
-        Lesson(
-          time: "08.30 - 10.00",
-          subject: "Agama Islam",
-          teacher: "Pak Ustadz",
-          status: "Mengajar",
-        ),
-      ],
-    ),
-    DaySchedule(
-      dayName: "Jum",
-      dateNum: "9",
-      lessons: [
-        Lesson(
-          time: "07.00 - 08.30",
-          subject: "Matematika",
-          teacher: "Pak Ahmad",
-          status: "Mengajar",
-        ),
-        Lesson(
-          time: "08.30 - 09.30",
-          subject: "Bahasa Indonesia",
-          teacher: "Pak Budi",
-          status: "Mengajar",
-        ),
-      ],
-    ),
-  ];
+  late int _selectedDayIndex = TeacherProvider.schoolDayIndex(DateTime.now());
 
-  Color _getStatusBgColor(String status) {
-    switch (status) {
-      case "Mengajar":
-        return const Color(0xFFE8F5E9);
-      case "Berhalangan":
-        return const Color(0xFFFFF3E0);
-      case "Terjadwal":
-        return const Color(0xFFE3F2FD);
-      default:
-        return Colors.grey.shade100;
-    }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
-  Color _getStatusTextColor(String status) {
-    switch (status) {
-      case "Mengajar":
-        return const Color(0xFF2E7D32);
-      case "Berhalangan":
-        return const Color(0xFFE65100);
-      case "Terjadwal":
-        return const Color(0xFF1565C0);
-      default:
-        return Colors.grey.shade700;
-    }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Perubahan jadwal dari admin ikut terlihat saat guru membuka aplikasi lagi.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() => context.read<TeacherProvider>().loadWeekSchedules();
+
+  /// Tanggal tiap hari pada minggu ini (Senin..Sabtu).
+  List<DateTime> _weekDates(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = today.subtract(
+      Duration(days: TeacherProvider.schoolDayIndex(now) + (now.weekday == DateTime.sunday ? -1 : 0)),
+    );
+    return List.generate(6, (i) => monday.add(Duration(days: i)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentDayData = _weeklySchedules[_selectedDayIndex];
+    final teacher = context.watch<TeacherProvider>();
+    final now = DateTime.now();
+    final dates = _weekDates(now);
+    final todayIndex = now.weekday == DateTime.sunday ? -1 : now.weekday - 1;
+    final day = TeacherProvider.schoolDays[_selectedDayIndex];
+    final lessons = teacher.weekSchedules[day] ?? const <TeacherSchedule>[];
+    final totalPerWeek = teacher.weekSchedules.values.fold<int>(0, (n, l) => n + l.length);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FD),
@@ -147,28 +71,25 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
-            child: const SafeArea(
+            child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "Jadwal Pelajaran",
+                    const Text(
+                      'Jadwal Mengajar',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF0F172A),
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      "Kelas 8A • Oktober 2026",
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF64748B),
-                      ),
+                      '${DateFormat('MMMM yyyy', 'id_ID').format(now)} • $totalPerWeek jam pelajaran per minggu',
+                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                     ),
                   ],
                 ),
@@ -178,191 +99,218 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
           const SizedBox(height: 16),
           SizedBox(
             height: 85,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _weeklySchedules.length,
-                itemBuilder: (context, index) {
-                  final dayModel = _weeklySchedules[index];
-                  final isSelected = index == _selectedDayIndex;
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _shortDays.length,
+              itemBuilder: (context, index) {
+                final isSelected = index == _selectedDayIndex;
+                final hasLessons =
+                    (teacher.weekSchedules[TeacherProvider.schoolDays[index]] ?? const []).isNotEmpty;
 
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedDayIndex = index;
-                      });
-                    },
-                    child: Container(
-                      width: 62,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedDayIndex = index),
+                  child: Container(
+                    width: 62,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFF1976D2) : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
                         color: isSelected
-                            ? const Color(0xFF1976D2)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? Colors.transparent
-                              : Colors.grey.shade200,
-                        ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFF1976D2)
-                                      .withValues(alpha: 0.3),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
-                            : [],
+                            ? Colors.transparent
+                            : index == todayIndex
+                                ? const Color(0xFF1976D2)
+                                : Colors.grey.shade200,
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            dayModel.dayName,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isSelected
-                                  ? Colors.white70
-                                  : Colors.grey.shade600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            dayModel.dateNum,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: isSelected
-                                  ? Colors.white
-                                  : const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ],
-                      ),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFF1976D2).withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                          : [],
                     ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: currentDayData.lessons.length,
-                itemBuilder: (context, index) {
-                  final lesson = currentDayData.lessons[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        SizedBox(
-                          width: 80,
-                          child: Text(
-                            lesson.time,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey,
-                              fontWeight: FontWeight.w500,
-                            ),
+                        Text(
+                          _shortDays[index],
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected ? Colors.white70 : Colors.grey.shade600,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Column(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF1976D2),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            if (index < currentDayData.lessons.length - 1)
-                              Container(
-                                width: 2,
-                                height: 75,
-                                color: Colors.blue.shade100,
-                              ),
-                          ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${dates[index].day}',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected ? Colors.white : const Color(0xFF1E293B),
+                          ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.grey.shade200),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 4,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: _getStatusTextColor(lesson.status),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        lesson.subject,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: Color(0xFF1E293B),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        lesson.teacher,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _getStatusBgColor(lesson.status),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    lesson.status,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: _getStatusTextColor(lesson.status),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        const SizedBox(height: 4),
+                        // Titik kecil = ada jadwal di hari itu.
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: hasLessons
+                                ? (isSelected ? Colors.white : const Color(0xFF1976D2))
+                                : Colors.transparent,
                           ),
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: _buildLessons(teacher, lessons, isToday: _selectedDayIndex == todayIndex, now: now),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLessons(
+    TeacherProvider teacher,
+    List<TeacherSchedule> lessons, {
+    required bool isToday,
+    required DateTime now,
+  }) {
+    if (teacher.isLoadingWeek && teacher.weekSchedules.values.every((l) => l.isEmpty)) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final error = teacher.weekErrorMessage;
+    if (error != null || lessons.isEmpty) {
+      // Tetap bisa digulir supaya tarik-untuk-refresh berfungsi.
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(32),
+        children: [
+          const SizedBox(height: 40),
+          Icon(
+            error != null ? Icons.cloud_off_outlined : Icons.event_available_outlined,
+            size: 48,
+            color: Colors.grey.shade400,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            error ?? 'Tidak ada jadwal mengajar di hari ini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 16),
+            Center(child: FilledButton(onPressed: _refresh, child: const Text('Coba lagi'))),
           ],
-        ),
+        ],
       );
+    }
+
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      itemCount: lessons.length,
+      itemBuilder: (context, index) {
+        final lesson = lessons[index];
+        final status = _statusOf(lesson, isToday: isToday, now: now);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 80,
+                child: Text(
+                  lesson.timeRange,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(color: Color(0xFF1976D2), shape: BoxShape.circle),
+                  ),
+                  if (index < lessons.length - 1)
+                    Container(width: 2, height: 75, color: Colors.blue.shade100),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 36,
+                        decoration: BoxDecoration(color: status.color, borderRadius: BorderRadius.circular(4)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              lesson.subjectName,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E293B)),
+                            ),
+                            const SizedBox(height: 2),
+                            Text('Kelas ${lesson.className}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: status.color.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          status.label,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: status.color),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Label berdasarkan jam sekarang (hanya untuk hari ini).
+  ({String label, Color color}) _statusOf(TeacherSchedule lesson, {required bool isToday, required DateTime now}) {
+    if (!isToday) return (label: 'Terjadwal', color: const Color(0xFF1565C0));
+    return switch (lesson.statusAt(now)) {
+      ScheduleStatus.upcoming => (label: 'Akan datang', color: const Color(0xFF1565C0)),
+      ScheduleStatus.ongoing => (label: 'Berlangsung', color: const Color(0xFF2E7D32)),
+      ScheduleStatus.finished => (label: 'Selesai', color: const Color(0xFF64748B)),
+    };
   }
 }

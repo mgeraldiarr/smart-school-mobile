@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/api_constants.dart';
@@ -17,6 +18,11 @@ class ApiService {
   factory ApiService() {
     return _instance;
   }
+
+  /// Hanya untuk tes: subclass palsu yang meng-override get/post/delete,
+  /// tanpa membuat koneksi Dio sungguhan.
+  @visibleForTesting
+  ApiService.forTesting();
 
   ApiService._internal() {
     _dio = Dio(

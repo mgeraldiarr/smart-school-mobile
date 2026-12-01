@@ -24,6 +24,25 @@ class ScheduleCard extends StatelessWidget {
 
   bool get _isActive => onStart != null;
 
+  /// Keterangan kehadiran guru hari ini (dari GET /teacher/schedules?date=).
+  (String, Color)? get _presenceNote {
+    if (schedule.isSubstitute) {
+      return ('Anda menggantikan ${schedule.originalTeacherName ?? 'guru lain'}', AppColors.brandBlue);
+    }
+    return switch (schedule.presence) {
+      TeacherPresence.substituted => (
+        'Diajar guru pengganti: ${schedule.substituteTeacherName ?? '-'}',
+        AppColors.warningOrange,
+      ),
+      TeacherPresence.unavailable => ('Anda melapor berhalangan • menunggu pengganti', AppColors.warningOrange),
+      TeacherPresence.present => (
+        'Hadir • dikonfirmasi ${schedule.confirmedAt?.substring(0, 5).replaceAll(':', '.') ?? ''}',
+        AppColors.successGreen,
+      ),
+      TeacherPresence.notConfirmed => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -111,25 +130,32 @@ class ScheduleCard extends StatelessWidget {
                           _StatusBadge(status: status, isNext: isNext),
                         ],
                       ),
-                      if (_isActive) ...[
+                      if (_presenceNote != null) ...[
+                        const SizedBox(height: 10),
+                        _PresenceNote(text: _presenceNote!.$1, color: _presenceNote!.$2),
+                      ],
+                      // Pelajaran yang sudah diserahkan ke pengganti tidak bisa dijalankan.
+                      if (_isActive && !schedule.handedOver) ...[
                         const SizedBox(height: 16),
                         Row(
                           children: [
                             Expanded(
                               child: _ActionButton(
-                                label: 'Mulai Mengajar',
+                                label: schedule.isStarted ? 'Lanjutkan Presensi' : 'Mulai Mengajar',
                                 filled: true,
                                 onPressed: onStart,
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _ActionButton(
-                                label: 'Berhalangan',
-                                filled: false,
-                                onPressed: onUnavailable,
+                            if (schedule.canReportUnavailable(DateTime.now())) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _ActionButton(
+                                  label: 'Berhalangan',
+                                  filled: false,
+                                  onPressed: onUnavailable,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ],
@@ -141,6 +167,29 @@ class ScheduleCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PresenceNote extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _PresenceNote({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(Icons.person_pin_outlined, size: 15, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600, color: color),
+          ),
+        ),
+      ],
     );
   }
 }

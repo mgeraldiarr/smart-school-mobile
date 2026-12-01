@@ -18,11 +18,15 @@ void main() {
       startDestinationFor(isLoggedIn: true, role: 'parent'),
       StartDestination.parentHome,
     );
+    expect(
+      startDestinationFor(isLoggedIn: true, role: 'admin'),
+      StartDestination.adminHome,
+    );
   });
 
   test('peran tidak dikenal diminta login ulang', () {
     expect(
-      startDestinationFor(isLoggedIn: true, role: 'admin'),
+      startDestinationFor(isLoggedIn: true, role: 'superuser'),
       StartDestination.login,
     );
     expect(

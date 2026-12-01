@@ -7,9 +7,11 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/name_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../attendance/screens/teaching_confirmation_screen.dart';
+import '../../notifications/providers/notification_provider.dart';
+import '../../notifications/screens/notification_center_screen.dart';
+import '../../notifications/widgets/unread_badge.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/schedule_card.dart';
-import 'teacher_notification_screen.dart';
 import 'teacher_unavailable_screen.dart';
 
 class TeacherDashboardScreen extends StatefulWidget {
@@ -25,9 +27,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<TeacherProvider>().loadTodaySchedules();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([
+      context.read<TeacherProvider>().loadTodaySchedules(),
+      context.read<NotificationProvider>().refresh(),
+    ]);
   }
 
   @override
@@ -39,7 +46,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
     return RefreshIndicator(
       color: AppColors.brandBlue,
-      onRefresh: teacher.loadTodaySchedules,
+      onRefresh: _refresh,
       child: ListView(
         padding: EdgeInsets.zero,
         physics: const AlwaysScrollableScrollPhysics(),
@@ -52,7 +59,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             onNotificationTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const TeacherNotificationScreen(),
+                  builder: (_) => const NotificationCenterScreen(),
                 ),
               );
             },
@@ -221,9 +228,11 @@ class _DashboardHeader extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              _GlassIconButton(
-                icon: Icons.notifications_outlined,
-                onTap: onNotificationTap,
+              UnreadBadge(
+                child: _GlassIconButton(
+                  icon: Icons.notifications_outlined,
+                  onTap: onNotificationTap,
+                ),
               ),
               const SizedBox(width: 10),
               Container(

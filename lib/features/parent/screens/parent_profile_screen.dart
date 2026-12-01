@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/profile_photo_controller.dart';
-import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/change_password_dialog.dart';
 import '../../../core/utils/name_utils.dart';
 import '../../../core/widgets/logout_confirm_dialog.dart';
@@ -12,7 +11,9 @@ import '../../../core/widgets/profile_avatar.dart';
 import '../../../core/widgets/profile_photo_picker.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../notifications/providers/notification_provider.dart';
 import '../models/parent_profile.dart';
+import '../providers/parent_provider.dart';
 
 const _headerGradient = [Color(0xFF1560C4), Color(0xFF2A86E0)];
 const _cardBorder = Color(0xFFDCE7F5);
@@ -29,9 +30,6 @@ class ParentProfileScreen extends StatefulWidget {
 }
 
 class _ParentProfileScreenState extends State<ParentProfileScreen> {
-  // Hasil edit lokal. TODO(api): hapus setelah ada endpoint update profil,
-  // lalu muat ulang data dari AuthProvider.
-  ParentProfile? _editedProfile;
   ProfilePhotoController? _photo;
 
   @override
@@ -62,15 +60,12 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     );
   }
 
-  Future<void> _editProfile(ParentProfile profile) async {
-    final updated = await showDialog<ParentProfile>(
-      context: context,
-      builder: (_) => _EditProfileDialog(profile: profile),
+  /// Nama dan email wali dikelola admin sekolah di web.
+  void _editProfile() {
+    _showSnackBar(
+      'Data profil diubah oleh admin sekolah. Hubungi admin bila ada yang salah.',
+      color: AppColors.brandBlue,
     );
-    if (updated == null || !mounted) return;
-
-    setState(() => _editedProfile = updated);
-    _showSnackBar('Profil berhasil diperbarui.', color: AppColors.successGreen);
   }
 
   Future<void> _changePassword() async {
@@ -91,7 +86,11 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     if (!confirmed || !mounted) return;
 
     final navigator = Navigator.of(context);
+    final parent = context.read<ParentProvider>();
+    final notifications = context.read<NotificationProvider>();
     await context.read<AuthProvider>().logout();
+    parent.clear();
+    notifications.clear();
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
@@ -101,7 +100,7 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final userData = context.watch<AuthProvider>().userData;
-    final profile = _editedProfile ?? ParentProfile.fromUserData(userData);
+    final profile = ParentProfile.fromUserData(userData);
     final student = profile.student;
     final photo = _photo!;
 
@@ -133,7 +132,7 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
               ],
               const SizedBox(height: 18),
               _ActionList(
-                onEditProfile: () => _editProfile(profile),
+                onEditProfile: _editProfile,
                 onChangePassword: _changePassword,
                 onLogout: _confirmLogout,
               ),
@@ -474,94 +473,6 @@ class _ActionTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _EditProfileDialog extends StatefulWidget {
-  final ParentProfile profile;
-
-  const _EditProfileDialog({required this.profile});
-
-  @override
-  State<_EditProfileDialog> createState() => _EditProfileDialogState();
-}
-
-class _EditProfileDialogState extends State<_EditProfileDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
-
-  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.profile.fullName);
-    final email = widget.profile.email;
-    _emailController = TextEditingController(text: email == '-' ? '' : email);
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    // TODO(api): kirim ke endpoint update profil wali murid.
-    Navigator.of(context).pop(
-      widget.profile.copyWith(
-        fullName: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: dialogTitle('Edit Profil'),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                textCapitalization: TextCapitalization.words,
-                style: GoogleFonts.poppins(fontSize: 13.5),
-                decoration: dialogFieldDecoration(
-                  'Nama Lengkap',
-                  Icons.person_outline_rounded,
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Nama tidak boleh kosong.'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                style: GoogleFonts.poppins(fontSize: 13.5),
-                decoration: dialogFieldDecoration(
-                  'Email',
-                  Icons.mail_outline_rounded,
-                ),
-                validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '')
-                    ? null
-                    : 'Format email tidak valid.',
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: dialogActions(context, _save),
     );
   }
 }

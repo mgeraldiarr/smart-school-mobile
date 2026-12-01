@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+
+/// Status presensi siswa, sama dengan enum resmi backend (kontrak API §1).
+/// `Belum_Absen` hanya muncul di respons dan tidak pernah dikirim.
+enum AttendanceStatus {
+  hadir('Hadir', 'Hadir', Color(0xFF2E7D32)),
+  sakit('Sakit', 'Sakit', Color(0xFF7B1FA2)),
+  izin('Izin', 'Izin', Color(0xFFE65100)),
+  alpa('Alpa', 'Alpa', Color(0xFFC62828)),
+  belumAbsen('Belum_Absen', 'Belum Absen', Color(0xFF64748B));
+
+  final String apiValue;
+  final String label;
+  final Color color;
+
+  const AttendanceStatus(this.apiValue, this.label, this.color);
+
+  /// Status yang bisa dipilih guru di presensi manual.
+  static const choosable = [hadir, sakit, izin, alpa];
+
+  static AttendanceStatus fromApi(String? value) =>
+      values.firstWhere((s) => s.apiValue == value, orElse: () => belumAbsen);
+}
+
+/// Keterangan singkat satu catatan presensi. Jam masuk hanya bermakna untuk
+/// Hadir; untuk status lain jam itu hanyalah waktu pencatatan.
+String? attendanceNote(AttendanceStatus status, String? method, String? checkInTime) {
+  if (method == 'auto_close') return 'Alpa otomatis (tidak diabsen)';
+  if (status != AttendanceStatus.hadir) return null;
+  final parts = [
+    if (checkInTime != null) 'masuk ${checkInTime.length >= 5 ? checkInTime.substring(0, 5) : checkInTime}',
+    if (method == 'face_scan') 'pindai wajah',
+  ];
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
+class StudentAttendance {
+  final int studentId;
+  final String nis;
+  final String name;
+  final AttendanceStatus status;
+  final String? method; // face_scan, manual_teacher, auto_close
+
+  String? get note => attendanceNote(status, method, checkInTime);
+  final String? checkInTime;
+
+  const StudentAttendance({
+    required this.studentId,
+    required this.nis,
+    required this.name,
+    required this.status,
+    this.method,
+    this.checkInTime,
+  });
+
+  bool get byFaceScan => method == 'face_scan';
+
+  factory StudentAttendance.fromJson(Map<String, dynamic> json) => StudentAttendance(
+    studentId: (json['student_id'] as num).toInt(),
+    nis: json['nis']?.toString() ?? '-',
+    name: json['name']?.toString() ?? '-',
+    status: AttendanceStatus.fromApi(json['status']?.toString()),
+    method: json['method']?.toString(),
+    checkInTime: json['check_in_time']?.toString(),
+  );
+}
+
+/// Respons GET /teacher/attendance/session.
+class AttendanceSession {
+  final int scheduleId;
+  final String className;
+  final String subject;
+  final String timeRange; // "07.00 - 08.30"
+  final List<StudentAttendance> students;
+
+  const AttendanceSession({
+    required this.scheduleId,
+    required this.className,
+    required this.subject,
+    required this.timeRange,
+    required this.students,
+  });
+
+  int countOf(AttendanceStatus status) => students.where((s) => s.status == status).length;
+
+  factory AttendanceSession.fromJson(Map<String, dynamic> json) {
+    final schedule = json['schedule'] as Map<String, dynamic>;
+    return AttendanceSession(
+      scheduleId: (schedule['id'] as num).toInt(),
+      className: schedule['class_name']?.toString() ?? '-',
+      subject: schedule['subject']?.toString() ?? '-',
+      timeRange: _timeRange(schedule['time']?.toString() ?? ''),
+      students: [
+        for (final s in json['students'] as List<dynamic>)
+          StudentAttendance.fromJson(s as Map<String, dynamic>),
+      ],
+    );
+  }
+
+  /// "07:00:00 - 08:30:00" -> "07.00 - 08.30".
+  static String _timeRange(String raw) => raw
+      .split(' - ')
+      .map((t) => t.length >= 5 ? t.substring(0, 5).replaceAll(':', '.') : t)
+      .join(' - ');
+}

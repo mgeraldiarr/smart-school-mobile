@@ -1,7 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../auth/providers/auth_provider.dart';
+import '../../face_recognition/face_capture_pipeline.dart';
+import '../../face_recognition/face_embedder.dart';
+import '../models/attendance_session.dart';
+import '../providers/face_attendance_controller.dart';
 import 'manual_attendance_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
 import 'attendance_verification_screen.dart';
@@ -18,6 +26,17 @@ class FaceScanScreen extends StatefulWidget {
 
 class _FaceScanScreenState extends State<FaceScanScreen> {
   CameraController? cameraController;
+
+  // PENGENALAN WAJAH: model di HP + data wajah siswa kelas ini dari server.
+  // Detektor sama dengan pendaftaran admin agar batas 0,75 tetap berlaku.
+  late final FaceAttendanceController absensi =
+      FaceAttendanceController(scheduleId: widget.schedule.id);
+  final detektorFoto = FaceDetector(
+    options: FaceDetectorOptions(performanceMode: FaceDetectorMode.accurate),
+  );
+  FaceEmbedder? embedder;
+  FaceCapturePipeline? pipeline;
+  String? galatModel;
 
   // STATUS FLASH, PEMINDAIAN, DAN KAMERA
   bool flashAktif = false;
@@ -125,15 +144,44 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
     }
   }
 
-  // MENGAMBIL FOTO UNTUK PROSES PEMINDAIAN
+  // MEMUAT MODEL WAJAH DAN DATA WAJAH KELAS
+  Future<void> siapkanPengenalan() async {
+    final platform = defaultTargetPlatform;
+    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
+      setState(() => galatModel = 'Pengenalan wajah hanya tersedia di Android dan iOS.');
+      return;
+    }
+    try {
+      final model = await FaceEmbedder.load();
+      if (!mounted) {
+        model.close();
+        return;
+      }
+      embedder = model;
+      pipeline = FaceCapturePipeline(embedder: model, detector: detektorFoto);
+    } catch (e) {
+      if (mounted) setState(() => galatModel = 'Model wajah gagal dimuat: $e');
+    }
+    await absensi.load();
+  }
+
+  // MENGAMBIL FOTO, MENCOCOKKAN DI HP, LALU MEMBUKA VERIFIKASI GURU
   Future<void> pindaiWajah() async {
     if (!kameraSiap || cameraController == null || sedangMemindai) {
       return;
     }
 
-    final platform = Theme.of(context).platform;
-    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
-      tampilkanPesan('Deteksi wajah hanya tersedia di Android dan iOS.');
+    final galeri = absensi.gallery;
+    if (galatModel != null || absensi.errorMessage != null) {
+      tampilkanPesan(galatModel ?? absensi.errorMessage!);
+      return;
+    }
+    if (pipeline == null || galeri == null) {
+      tampilkanPesan('Data wajah kelas masih dimuat. Tunggu sebentar.');
+      return;
+    }
+    if (galeri.students.isEmpty) {
+      tampilkanPesan('Belum ada siswa kelas ini yang wajahnya didaftarkan admin. Gunakan Absensi Manual.');
       return;
     }
 
@@ -143,30 +191,39 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       });
 
       final foto = await cameraController!.takePicture();
+      final waktu = DateTime.now();
+      // Di kelas bisa ada siswa lain di belakang: pakai wajah terbesar.
+      final hasil = await pipeline!.fromPhoto(foto, requireSingleFace: false);
       if (!mounted) return;
 
-      final detector = FaceDetector(
-        options: FaceDetectorOptions(performanceMode: FaceDetectorMode.fast),
-      );
-      late final List<Face> faces;
-      try {
-        faces = await detector.processImage(InputImage.fromFilePath(foto.path));
-      } finally {
-        await detector.close();
-      }
-
-      if (!mounted) return;
-      if (faces.isEmpty) {
-        tampilkanPesan('Wajah tidak terdeteksi. Silakan coba pindai lagi.');
+      final tangkapan = hasil.capture;
+      if (tangkapan == null) {
+        tampilkanPesan(hasil.failure == CaptureFailure.unreadable
+            ? 'Foto tidak bisa dibaca. Coba lagi.'
+            : 'Wajah tidak terdeteksi. Dekatkan kamera dan pastikan cahaya cukup.');
         return;
       }
 
-      Navigator.push(
+      final cocok = absensi.identify(tangkapan.embedding);
+      final siswa = cocok.student;
+      if (siswa == null) {
+        tampilkanPesan(
+          'Wajah tidak dikenali (kemiripan tertinggi ${(cocok.similarity * 100).round()}%, '
+          'batas ${(galeri.threshold * 100).round()}%). Scan ulang atau gunakan Absensi Manual.',
+        );
+        return;
+      }
+
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => AttendanceVerificationScreen(
             schedule: widget.schedule,
-            detectedFaceCount: faces.length,
+            controller: absensi,
+            student: siswa,
+            similarity: cocok.similarity,
+            facePhoto: tangkapan.cropPng,
+            detectedAt: waktu,
           ),
         ),
       );
@@ -185,14 +242,35 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
   @override
   void initState() {
     super.initState();
+    absensi.addListener(_segarkan);
     mulaiKamera();
+    siapkanPengenalan();
   }
 
-  // MEMATIKAN KAMERA SAAT HALAMAN DITUTUP
+  void _segarkan() {
+    if (mounted) setState(() {});
+  }
+
+  // MEMATIKAN KAMERA DAN MODEL SAAT HALAMAN DITUTUP
   @override
   void dispose() {
     cameraController?.dispose();
+    detektorFoto.close();
+    embedder?.close();
+    absensi
+      ..removeListener(_segarkan)
+      ..dispose();
     super.dispose();
+  }
+
+  // RINGKASAN DATA WAJAH UNTUK HEADER
+  String get statusPengenalan {
+    if (galatModel != null) return galatModel!;
+    if (absensi.errorMessage != null) return absensi.errorMessage!;
+    final galeri = absensi.gallery;
+    if (galeri == null || pipeline == null) return 'Memuat data wajah kelas...';
+    final hadir = galeri.students.where((s) => s.status == AttendanceStatus.hadir).length;
+    return '${galeri.students.length}/${galeri.totalStudents} siswa terdaftar wajah • $hadir hadir';
   }
 
   // MEMBANGUN TAMPILAN HALAMAN
@@ -235,10 +313,10 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                           color: Colors.white,
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           children: [
-                            Text(
+                            const Text(
                               'Pemindai Wajah',
                               style: TextStyle(
                                 color: Colors.white,
@@ -246,11 +324,14 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            SizedBox(height: 5),
+                            const SizedBox(height: 5),
                             Text(
-                              '● Kamera aktif',
+                              statusPengenalan,
+                              textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Color(0xFF39DCA0),
+                                color: galatModel != null || absensi.errorMessage != null
+                                    ? const Color(0xFFFF8A80)
+                                    : const Color(0xFF39DCA0),
                                 fontSize: 9,
                               ),
                             ),
@@ -395,8 +476,9 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                                 ),
                                 SizedBox(height: 5),
                                 Text(
-                                  'Pak Ahmad',
-                                  style: TextStyle(
+                                  (context.read<AuthProvider>().teacherProfile?['full_name'] as String?) ?? '-',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -479,7 +561,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
-                                  const ManualAttendanceScreen(),
+                                  ManualAttendanceScreen(schedule: widget.schedule),
                             ),
                           );
                         },

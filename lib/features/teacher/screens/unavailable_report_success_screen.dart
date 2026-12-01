@@ -62,8 +62,8 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
 
               // DESKRIPSI HALAMAN
               const Text(
-                'Ringkasan jadwal ditampilkan. Pengiriman laporan ke server '
-                'belum tersedia.',
+                'Laporan terkirim ke admin sekolah. Anda akan melihat nama guru '
+                'pengganti di jadwal setelah admin menunjuknya.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,

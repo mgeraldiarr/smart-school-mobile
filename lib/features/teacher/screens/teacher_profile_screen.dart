@@ -11,6 +11,8 @@ import '../../../core/widgets/profile_avatar.dart';
 import '../../../core/widgets/profile_photo_picker.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../notifications/providers/notification_provider.dart';
+import '../providers/grade_provider.dart';
 import '../providers/teacher_provider.dart';
 
 class TeacherProfileScreen extends StatefulWidget {
@@ -21,10 +23,16 @@ class TeacherProfileScreen extends StatefulWidget {
 }
 
 class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
-  String? _overrideName;
-  String? _overrideEmail;
-  String? _overrideSubject;
   ProfilePhotoController? _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    // Wali kelas, kelas diampu, dan jam/minggu diatur admin di web.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => context.read<TeacherProvider>().loadProfileSummary(),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -64,134 +72,29 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
 
     final navigator = Navigator.of(context);
     final teacher = context.read<TeacherProvider>();
+    final grades = context.read<GradeProvider>();
+    final notifications = context.read<NotificationProvider>();
     await context.read<AuthProvider>().logout();
     teacher.clear();
+    grades.clear();
+    notifications.clear();
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
     );
   }
 
-  void _showEditProfileDialog({
-    required String currentName,
-    required String currentEmail,
-    required String currentSubject,
-  }) {
-    final nameController = TextEditingController(text: currentName);
-    final emailController = TextEditingController(text: currentEmail);
-    final subjectController = TextEditingController(text: currentSubject);
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text(
-            'Edit Profil Guru',
-            style: GoogleFonts.poppins(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
-            ),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  style: GoogleFonts.poppins(fontSize: 13.5),
-                  decoration: InputDecoration(
-                    labelText: 'Nama Lengkap',
-                    labelStyle: GoogleFonts.poppins(fontSize: 12.5),
-                    prefixIcon: const Icon(Icons.person_outline_rounded),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  style: GoogleFonts.poppins(fontSize: 13.5),
-                  decoration: InputDecoration(
-                    labelText: 'Email',
-                    labelStyle: GoogleFonts.poppins(fontSize: 12.5),
-                    prefixIcon: const Icon(Icons.mail_outline_rounded),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: subjectController,
-                  style: GoogleFonts.poppins(fontSize: 13.5),
-                  decoration: InputDecoration(
-                    labelText: 'Bidang Studi',
-                    labelStyle: GoogleFonts.poppins(fontSize: 12.5),
-                    prefixIcon: const Icon(Icons.school_outlined),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(
-                'Batal',
-                style: GoogleFonts.poppins(color: AppColors.textMuted),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  if (nameController.text.trim().isNotEmpty) {
-                    _overrideName = nameController.text.trim();
-                  }
-                  if (emailController.text.trim().isNotEmpty) {
-                    _overrideEmail = emailController.text.trim();
-                  }
-                  if (subjectController.text.trim().isNotEmpty) {
-                    _overrideSubject = subjectController.text.trim();
-                  }
-                });
-                Navigator.of(ctx).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Profil berhasil diperbarui.',
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
-                    ),
-                    backgroundColor: AppColors.successGreen,
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandBlue,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(
-                'Simpan',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+  /// Nama, email, dan bidang studi dikelola admin sekolah di web, supaya data
+  /// di aplikasi selalu sama dengan data sekolah.
+  void _showEditProfileInfo() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Data profil diubah oleh admin sekolah. Hubungi admin bila ada yang salah.',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+        ),
+        backgroundColor: AppColors.brandBlue,
+      ),
     );
   }
 
@@ -217,62 +120,64 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     final profile = auth.teacherProfile;
     final userMap = auth.userData?['user'] as Map<String, dynamic>?;
 
-    final fullName =
-        _overrideName ??
-        (profile?['full_name'] as String?) ??
-        'Ahmad Hidayat, S.Pd.';
-    final rawNip = (profile?['nuptk'] as String?) ?? '198705122012031004';
-    final formattedNip = _formatNip(rawNip);
+    final fullName = (profile?['full_name'] as String?) ?? '-';
+    final formattedNip = _formatNip((profile?['nuptk'] as String?) ?? '-');
     final email =
-        _overrideEmail ??
         (userMap?['email'] as String?) ??
         (auth.userData?['email'] as String?) ??
-        'ahmad@smartschool.id';
+        '-';
 
-    final schedules = teacher.todaySchedules;
-    final subjectName =
-        _overrideSubject ??
-        (schedules.isNotEmpty ? schedules.first.subjectName : 'Matematika');
-    final homeroomClass = schedules.isNotEmpty
-        ? schedules.first.className.replaceAll('-', '')
-        : '8A';
+    final summary = teacher.profileSummary;
+    final subjectName = summary.subjectLabel;
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        _buildHeader(
-          context: context,
-          fullName: fullName,
-          subjectName: subjectName,
-          homeroomClass: homeroomClass,
-          photo: _photo!,
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            children: [
-              _buildIdentityCard(
-                nip: formattedNip,
-                email: email,
-                subjectName: subjectName,
-              ),
-              const SizedBox(height: 16),
-              _buildStatsRow(homeroomClass: homeroomClass),
-              const SizedBox(height: 16),
-              _buildActionsCard(
-                context: context,
-                onEditProfile: () => _showEditProfileDialog(
-                  currentName: fullName,
-                  currentEmail: email,
-                  currentSubject: subjectName,
-                ),
-                onChangePassword: _showChangePasswordDialog,
-                onLogout: () => _handleLogout(context),
-              ),
-            ],
+    return RefreshIndicator(
+      onRefresh: teacher.loadProfileSummary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          _buildHeader(
+            context: context,
+            fullName: fullName,
+            subjectName: subjectName,
+            homeroomClass: summary.homeroomClass,
+            photo: _photo!,
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              children: [
+                _buildIdentityCard(
+                  nip: formattedNip,
+                  email: email,
+                  subjectName: subjectName,
+                ),
+                const SizedBox(height: 16),
+                _buildStatsRow(
+                  classCount: summary.classes.length,
+                  lessonsPerWeek: summary.lessonsPerWeek,
+                  homeroomClass: summary.homeroomClass,
+                ),
+                if (summary.classes.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Mengajar di kelas ${summary.classes.join(', ')}',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                _buildActionsCard(
+                  context: context,
+                  onEditProfile: _showEditProfileInfo,
+                  onChangePassword: _showChangePasswordDialog,
+                  onLogout: () => _handleLogout(context),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -280,7 +185,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     required BuildContext context,
     required String fullName,
     required String subjectName,
-    required String homeroomClass,
+    required String? homeroomClass,
     required ProfilePhotoController photo,
   }) {
     final topInset = MediaQuery.paddingOf(context).top;
@@ -334,7 +239,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Guru $subjectName • Wali Kelas $homeroomClass',
+            homeroomClass == null
+                ? 'Guru $subjectName'
+                : 'Guru $subjectName • Wali Kelas $homeroomClass',
             textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
               fontSize: 12,
@@ -382,21 +289,25 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     );
   }
 
-  Widget _buildStatsRow({required String homeroomClass}) {
+  Widget _buildStatsRow({
+    required int classCount,
+    required int lessonsPerWeek,
+    required String? homeroomClass,
+  }) {
     return Row(
       children: [
-        const Expanded(
+        Expanded(
           child: _ProfileStatCard(
             icon: Icons.groups_outlined,
-            value: '3',
+            value: '$classCount',
             label: 'Kelas Diampu',
           ),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: _ProfileStatCard(
             icon: Icons.menu_book_outlined,
-            value: '18',
+            value: '$lessonsPerWeek',
             label: 'Jam / Minggu',
           ),
         ),
@@ -404,7 +315,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         Expanded(
           child: _ProfileStatCard(
             icon: Icons.calendar_today_outlined,
-            value: homeroomClass,
+            value: homeroomClass ?? '-',
             label: 'Wali Kelas',
           ),
         ),

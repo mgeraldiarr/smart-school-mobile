@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
 
 import 'attendance_list_screen.dart';
-import 'face_scan_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
 
 // CLASS HALAMAN ABSENSI BERHASIL
+// Dibuka dari layar verifikasi setelah server menyimpan presensi wajah.
+// "Scan Siswa Berikutnya" kembali ke pemindai yang sama (kamera & data wajah
+// kelas tidak perlu dimuat ulang).
 class AttendanceSuccessScreen extends StatelessWidget {
   final TeacherSchedule schedule;
+  final String studentName;
 
-  const AttendanceSuccessScreen({super.key, required this.schedule});
+  /// Jam masuk dari server, contoh "07.31".
+  final String? checkInTime;
 
-  // FUNGSI UNTUK MENAMPILKAN PESAN NOTIFIKASI
-  void tampilkanPesan(BuildContext context, String pesan) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(pesan), behavior: SnackBarBehavior.floating),
-    );
-  }
+  const AttendanceSuccessScreen({
+    super.key,
+    required this.schedule,
+    required this.studentName,
+    this.checkInTime,
+  });
 
   // FUNGSI UNTUK MEMBANGUN HALAMAN
   @override
@@ -77,7 +81,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
 
               // DESKRIPSI ABSENSI
               Text(
-                'Ahmad Rizki telah diverifikasi hadir pada '
+                '$studentName tercatat hadir pada '
                 'mata pelajaran ${schedule.subjectName}.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -87,102 +91,49 @@ class AttendanceSuccessScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 15),
+              if (checkInTime != null) ...[
+                const SizedBox(height: 15),
 
-              // WAKTU ABSENSI
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE7F1FF),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.access_time_rounded,
-                      color: Color(0xFF1971D0),
-                      size: 17,
-                    ),
-                    SizedBox(width: 9),
-                    Text(
-                      '07.15 WIB',
-                      style: TextStyle(
+                // WAKTU ABSENSI (DARI SERVER)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE7F1FF),
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.access_time_rounded,
                         color: Color(0xFF1971D0),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        size: 17,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 29),
-
-              // INFORMASI NOTIFIKASI TERKIRIM
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE4F7EF),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.notifications_none_rounded,
-                      size: 21,
-                      color: Color(0xFF128653),
-                    ),
-                    SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Notifikasi terkirim',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF087D4B),
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          Text(
-                            'Wali murid telah menerima informasi '
-                            'kehadiran.',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF21835B),
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 9),
+                      Text(
+                        '$checkInTime WIB',
+                        style: const TextStyle(
+                          color: Color(0xFF1971D0),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
 
               const SizedBox(height: 34),
 
-              // TOMBOL SCAN SISWA BERIKUTNYA MENUJU PAGE 7
+              // TOMBOL SCAN SISWA BERIKUTNYA: KEMBALI KE PEMINDAI
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            FaceScanScreen(schedule: schedule),
-                      ),
-                    );
-                  },
+                  onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1971D0),
                     foregroundColor: Colors.white,
@@ -220,7 +171,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const AttendanceListScreen(),
+                        builder: (context) => AttendanceListScreen(schedule: schedule),
                       ),
                     );
                   },
