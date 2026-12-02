@@ -4,6 +4,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/constants/app_colors.dart';
+import 'core/services/push_service.dart';
+import 'core/widgets/push_listener.dart';
 import 'features/admin/providers/admin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/splash_screen.dart';
@@ -16,6 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Nama hari & bulan berbahasa Indonesia untuk DateFormat
   await initializeDateFormatting('id_ID');
+  await PushService.instance.init(); // Tanpa google-services.json: push dilewati.
   runApp(const SmartSchoolApp());
 }
 
@@ -35,6 +38,8 @@ class SmartSchoolApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Smart School',
+        scaffoldMessengerKey: PushListener.messengerKey,
+        builder: (context, child) => PushListener(child: child ?? const SizedBox.shrink()),
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,

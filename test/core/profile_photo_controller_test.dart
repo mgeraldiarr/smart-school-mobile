@@ -23,7 +23,7 @@ class FakeApi extends ApiService {
   }
 
   @override
-  Future<Response> delete(String path) async {
+  Future<Response> delete(String path, {dynamic data}) async {
     calls.add(('DELETE', path, null));
     return Response(requestOptions: RequestOptions(path: path), statusCode: 200, data: {
       'data': {'photo_url': null},
