@@ -9,6 +9,9 @@ import '../models/child_data.dart';
 /// Semua data anak untuk wali murid (status hari ini, nilai, rekap presensi,
 /// jadwal). Tiap bagian dimuat terpisah agar satu kegagalan tidak
 /// mengosongkan layar lain.
+///
+/// Wali dengan beberapa anak memilih anak lewat [selectChild]; semua request
+/// lalu membawa `student_id`. [studentId] null = anak awal pilihan server.
 class ParentProvider extends ChangeNotifier {
   final ApiService _api;
 
@@ -20,6 +23,9 @@ class ParentProvider extends ChangeNotifier {
   ChildWeekSchedule? schedule;
   DateTime recapMonth = DateTime(DateTime.now().year, DateTime.now().month);
 
+  int? _studentId;
+  int? get studentId => _studentId;
+
   final Set<String> _loading = {};
   final Map<String, String> _errors = {};
 
@@ -27,28 +33,36 @@ class ParentProvider extends ChangeNotifier {
   String? errorOf(String part) => _errors[part];
 
   Future<void> loadToday() => _load('today', () async {
-    final r = await _api.get(ApiConstants.studentStatus);
+    final child = _studentId;
+    final r = await _api.get(ApiConstants.studentStatus, queryParameters: _child());
+    if (child != _studentId) return; // Anak sudah diganti saat menunggu.
     today = ChildToday.fromJson(r.data['data'] as Map<String, dynamic>);
   });
 
   Future<void> loadGrades() => _load('grades', () async {
-    final r = await _api.get(ApiConstants.studentGrades);
+    final child = _studentId;
+    final r = await _api.get(ApiConstants.studentGrades, queryParameters: _child());
+    if (child != _studentId) return;
     grades = ChildGrades.fromJson(r.data['data'] as Map<String, dynamic>);
   });
 
   Future<void> loadRecap([DateTime? month]) {
     if (month != null) recapMonth = DateTime(month.year, month.month);
     return _load('recap', () async {
+      final child = _studentId;
       final r = await _api.get(
         ApiConstants.attendanceRecap,
-        queryParameters: {'month': DateFormat('yyyy-MM').format(recapMonth)},
+        queryParameters: {'month': DateFormat('yyyy-MM').format(recapMonth), ..._child()},
       );
+      if (child != _studentId) return;
       recap = AttendanceRecap.fromJson(r.data['data'] as Map<String, dynamic>);
     });
   }
 
   Future<void> loadSchedule() => _load('schedule', () async {
-    final r = await _api.get(ApiConstants.parentSchedules);
+    final child = _studentId;
+    final r = await _api.get(ApiConstants.parentSchedules, queryParameters: _child());
+    if (child != _studentId) return;
     schedule = ChildWeekSchedule.fromJson(r.data['data'] as Map<String, dynamic>);
   });
 
@@ -57,7 +71,25 @@ class ParentProvider extends ChangeNotifier {
     await Future.wait([loadToday(), loadGrades(), loadRecap()]);
   }
 
+  /// Ganti anak yang ditampilkan: data anak sebelumnya dibuang, lalu bagian
+  /// yang sudah pernah dibuka dimuat ulang untuk anak ini.
+  Future<void> selectChild(int id) async {
+    if (id == _studentId) return;
+    final hadSchedule = schedule != null;
+    _studentId = id;
+    today = null;
+    grades = null;
+    recap = null;
+    schedule = null;
+    _errors.clear();
+    notifyListeners();
+    await Future.wait([loadDashboard(), if (hadSchedule) loadSchedule()]);
+  }
+
+  Map<String, dynamic> _child() => {'student_id': ?_studentId};
+
   void clear() {
+    _studentId = null;
     today = null;
     grades = null;
     recap = null;
