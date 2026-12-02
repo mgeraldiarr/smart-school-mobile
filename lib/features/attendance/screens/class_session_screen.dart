@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../teacher/models/teacher_schedule.dart';
 import '../models/attendance_session.dart';
@@ -16,11 +17,14 @@ class ClassSessionScreen extends StatefulWidget {
 
   final TeacherSchedule schedule;
 
-  const ClassSessionScreen({super.key, required this.schedule});
+  /// "YYYY-MM-DD" untuk membuka pertemuan lampau dari Riwayat; null = hari ini.
+  final String? date;
 
-  static Route<void> route(TeacherSchedule schedule) => MaterialPageRoute(
+  const ClassSessionScreen({super.key, required this.schedule, this.date});
+
+  static Route<void> route(TeacherSchedule schedule, {String? date}) => MaterialPageRoute(
     settings: const RouteSettings(name: routeName),
-    builder: (_) => ClassSessionScreen(schedule: schedule),
+    builder: (_) => ClassSessionScreen(schedule: schedule, date: date),
   );
 
   @override
@@ -30,7 +34,7 @@ class ClassSessionScreen extends StatefulWidget {
 enum _Filter { all, notYet, done }
 
 class _ClassSessionScreenState extends State<ClassSessionScreen> {
-  late final _controller = AttendanceSessionController(scheduleId: widget.schedule.id)..load();
+  late final _controller = AttendanceSessionController(scheduleId: widget.schedule.id, date: widget.date)..load();
   String _search = '';
   _Filter _filter = _Filter.all;
 
@@ -143,7 +147,12 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
                 children: [
                   const Text('Sesi Kelas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   Text(
-                    '${schedule.subjectName} • Kelas ${schedule.className} • ${schedule.timeRange}',
+                    [
+                      if (widget.date != null) DateFormat('EEE, d MMM yyyy', 'id_ID').format(DateTime.parse(widget.date!)),
+                      schedule.subjectName,
+                      'Kelas ${schedule.className}',
+                      schedule.timeRange,
+                    ].join(' • '),
                     style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
                 ],

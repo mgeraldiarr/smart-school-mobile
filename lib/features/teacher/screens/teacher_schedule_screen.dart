@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../attendance/screens/attendance_history_screen.dart';
 import '../models/teacher_schedule.dart';
 import '../providers/teacher_provider.dart';
 
@@ -75,21 +76,35 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
               bottom: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    const Text(
-                      'Jadwal Mengajar',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Jadwal Mengajar',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${DateFormat('MMMM yyyy', 'id_ID').format(now)} • $totalPerWeek jam pelajaran per minggu',
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${DateFormat('MMMM yyyy', 'id_ID').format(now)} • $totalPerWeek jam pelajaran per minggu',
-                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                    // Riwayat presensi per pertemuan (pertemuan lampau hanya dilihat).
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AttendanceHistoryScreen()),
+                      ),
+                      icon: const Icon(Icons.history, size: 18),
+                      label: const Text('Riwayat'),
                     ),
                   ],
                 ),
