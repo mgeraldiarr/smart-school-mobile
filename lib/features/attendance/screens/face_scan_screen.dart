@@ -10,7 +10,6 @@ import '../../face_recognition/face_capture_pipeline.dart';
 import '../../face_recognition/face_embedder.dart';
 import '../models/attendance_session.dart';
 import '../providers/face_attendance_controller.dart';
-import 'manual_attendance_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
 import 'attendance_verification_screen.dart';
 
@@ -165,6 +164,30 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
     await absensi.load();
   }
 
+  // SETELAH BEBERAPA KALI GAGAL, TAWARKAN PRESENSI MANUAL
+  static const batasGagal = 2;
+  int gagalBeruntun = 0;
+
+  Future<void> tawarkanManual(double kemiripan, double batas) async {
+    final keManual = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Wajah belum dikenali'),
+        content: Text(
+          'Sudah $gagalBeruntun kali tidak dikenali (kemiripan tertinggi ${(kemiripan * 100).round()}%, '
+          'batas ${(batas * 100).round()}%). Bisa jadi wajah siswa ini belum didaftarkan, '
+          'atau pencahayaan kurang. Absen siswa ini secara manual?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Scan lagi')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Absen manual')),
+        ],
+      ),
+    );
+    gagalBeruntun = 0;
+    if (keManual == true && mounted) Navigator.pop(context);
+  }
+
   // MENGAMBIL FOTO, MENCOCOKKAN DI HP, LALU MEMBUKA VERIFIKASI GURU
   Future<void> pindaiWajah() async {
     if (!kameraSiap || cameraController == null || sedangMemindai) {
@@ -207,12 +230,18 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       final cocok = absensi.identify(tangkapan.embedding);
       final siswa = cocok.student;
       if (siswa == null) {
-        tampilkanPesan(
-          'Wajah tidak dikenali (kemiripan tertinggi ${(cocok.similarity * 100).round()}%, '
-          'batas ${(galeri.threshold * 100).round()}%). Scan ulang atau gunakan Absensi Manual.',
-        );
+        gagalBeruntun++;
+        if (gagalBeruntun >= batasGagal) {
+          await tawarkanManual(cocok.similarity, galeri.threshold);
+        } else {
+          tampilkanPesan(
+            'Wajah tidak dikenali (kemiripan tertinggi ${(cocok.similarity * 100).round()}%, '
+            'batas ${(galeri.threshold * 100).round()}%). Coba scan ulang.',
+          );
+        }
         return;
       }
+      gagalBeruntun = 0;
 
       await Navigator.push(
         context,
@@ -554,17 +583,9 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
 
                       const SizedBox(height: 12),
 
-                      // ABSENSI MANUAL
+                      // ABSENSI MANUAL: KEMBALI KE SESI KELAS
                       TextButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  ManualAttendanceScreen(schedule: widget.schedule),
-                            ),
-                          );
-                        },
+                        onPressed: () => Navigator.pop(context),
                         icon: const Icon(
                           Icons.assignment_outlined,
                           color: Colors.white,

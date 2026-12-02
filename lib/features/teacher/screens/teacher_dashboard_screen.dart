@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/name_utils.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../attendance/screens/class_session_screen.dart';
 import '../../attendance/screens/teaching_confirmation_screen.dart';
+import '../models/teacher_schedule.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../notifications/screens/notification_center_screen.dart';
 import '../../notifications/widgets/unread_badge.dart';
@@ -73,8 +75,45 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
+  Future<void> _openSession(TeacherSchedule schedule) async {
+    await Navigator.of(context).push(ClassSessionScreen.route(schedule));
+    if (mounted) context.read<TeacherProvider>().loadTodaySchedules();
+  }
+
+  Future<void> _openConfirmation(TeacherSchedule schedule) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TeachingConfirmationScreen(schedule: schedule)),
+    );
+    if (mounted) context.read<TeacherProvider>().loadTodaySchedules();
+  }
+
+  void _openUnavailable(TeacherSchedule schedule) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TeacherUnavailableScreen(schedule: schedule)),
+    );
+  }
+
+  Widget _card(TeacherSchedule schedule, DateTime now, {bool highlight = false, bool isNext = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: ScheduleCard(
+      schedule: schedule,
+      status: schedule.statusAt(now),
+      highlight: highlight,
+      isNext: isNext,
+      onStart: () => _openConfirmation(schedule),
+      onOpenSession: () => _openSession(schedule),
+      onUnavailable: () => _openUnavailable(schedule),
+    ),
+  );
+
+  /// Semua pelajaran hari ini tetap tampil: yang berjalan/berikutnya di atas,
+  /// yang sudah selesai di bawah (untuk melihat & mengoreksi kehadiran).
   Widget _buildScheduleSection(TeacherProvider teacher, DateTime now) {
     final remaining = teacher.remainingSchedules(now);
+    final finished = [
+      for (final s in teacher.todaySchedules)
+        if (s.statusAt(now) == ScheduleStatus.finished) s,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,40 +165,32 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             icon: Icons.event_available_rounded,
             message: 'Tidak ada jadwal mengajar hari ini.',
           )
-        else if (remaining.isEmpty)
-          const _InfoState(
-            icon: Icons.task_alt_rounded,
-            message: 'Semua jadwal mengajar hari ini sudah selesai.',
-          )
         else ...[
-          ScheduleCard(
-            schedule: remaining.first,
-            status: remaining.first.statusAt(now),
-            onStart: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    TeachingConfirmationScreen(schedule: remaining.first),
+          if (remaining.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: _InfoState(
+                icon: Icons.task_alt_rounded,
+                message: 'Semua jadwal mengajar hari ini sudah selesai.',
               ),
-            ),
-            onUnavailable: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    TeacherUnavailableScreen(schedule: remaining.first),
-              ),
-            ),
-          ),
-          if (remaining.length > 1) ...[
-            const SizedBox(height: 28),
-            const _SectionTitle(title: 'Jadwal Berikutnya'),
-            const SizedBox(height: 14),
-            for (final schedule in remaining.skip(1)) ...[
-              ScheduleCard(
-                schedule: schedule,
-                status: schedule.statusAt(now),
-                isNext: true,
-              ),
+            )
+          else ...[
+            _card(remaining.first, now, highlight: true),
+            if (remaining.length > 1) ...[
               const SizedBox(height: 14),
+              const _SectionTitle(title: 'Jadwal Berikutnya'),
+              const SizedBox(height: 14),
+              for (final schedule in remaining.skip(1)) _card(schedule, now, isNext: true),
             ],
+          ],
+          if (finished.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const _SectionTitle(
+              title: 'Sudah Selesai',
+              subtitle: 'Kehadiran masih bisa dikoreksi sampai akhir hari',
+            ),
+            const SizedBox(height: 14),
+            for (final schedule in finished) _card(schedule, now),
           ],
         ],
       ],

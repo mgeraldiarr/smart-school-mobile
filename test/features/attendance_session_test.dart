@@ -46,6 +46,7 @@ class FakeApi extends ApiService {
 
 void main() {
   autoCloseTests();
+  classSessionTests();
   test('status presensi memakai enum resmi backend', () {
     expect(AttendanceStatus.fromApi('Belum_Absen'), AttendanceStatus.belumAbsen);
     expect(AttendanceStatus.fromApi('Alpa'), AttendanceStatus.alpa);
@@ -100,5 +101,40 @@ void autoCloseTests() {
     expect(attendanceNote(AttendanceStatus.alpa, 'auto_close', '08:00'), 'Alpa otomatis (tidak diabsen)');
     expect(attendanceNote(AttendanceStatus.sakit, 'manual_teacher', '09:10'), isNull);
     expect(attendanceNote(AttendanceStatus.belumAbsen, null, null), isNull);
+  });
+}
+
+void classSessionTests() {
+  test('sesi membawa aturan scan/manual, status guru, dan tanda wajah', () {
+    final base = sessionJson();
+    final students = [for (final s in base['students'] as List) Map<String, dynamic>.from(s as Map)];
+    students.first['face_enrolled'] = true;
+    final json = {
+      ...base,
+      'schedule': <String, dynamic>{
+        ...base['schedule'] as Map<String, dynamic>,
+        'scan_open': false,
+        'manual_open': true,
+        'teacher_attendance_status': 'Hadir',
+        'confirmed_at': '06:55:00',
+      },
+      'students': students,
+    };
+
+    final s = AttendanceSession.fromJson(json);
+
+    expect(s.scanOpen, isFalse);
+    expect(s.manualOpen, isTrue);
+    expect(s.confirmedAt, '06:55:00');
+    expect(s.students.first.faceEnrolled, isTrue);
+    expect(s.students.last.faceEnrolled, isFalse);
+    expect(s.notEnrolledCount, 1);
+  });
+
+  test('respons lama tanpa field baru: scan & manual dianggap terbuka', () {
+    final s = AttendanceSession.fromJson(sessionJson());
+
+    expect(s.scanOpen, isTrue);
+    expect(s.manualOpen, isTrue);
   });
 }
