@@ -48,6 +48,8 @@ Future<void> showChangeProfilePhotoFlow(
         await controller.remove();
         show('Foto profil dihapus.', AppColors.textDark);
     }
+  } on ProfilePhotoException catch (e) {
+    show(e.message, AppColors.dangerRed);
   } on PlatformException catch (e) {
     final denied = e.code.contains('denied') || e.code.contains('access');
     show(

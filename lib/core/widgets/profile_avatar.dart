@@ -37,7 +37,8 @@ class ProfileAvatar extends StatelessWidget {
       return kIsWeb ? NetworkImage(local) : FileImage(File(local));
     }
     final url = photoUrl;
-    return url == null ? null : NetworkImage(url);
+    // Header ngrok: tanpa ini server bersama tim membalas halaman peringatan, bukan gambar.
+    return url == null ? null : NetworkImage(url, headers: const {'ngrok-skip-browser-warning': 'true'});
   }
 
   @override

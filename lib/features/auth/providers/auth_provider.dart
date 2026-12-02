@@ -126,6 +126,21 @@ class AuthProvider extends ChangeNotifier {
 
   static const _autoLoginTimeout = Duration(seconds: 8);
 
+  /// URL foto profil akun ini (`user.photo_url`), null bila belum ada.
+  String? get photoUrl => (_userData?['user'] as Map?)?['photo_url'] as String?;
+
+  /// Dipanggil setelah foto profil diunggah/dihapus agar data akun tersimpan ikut berganti.
+  Future<void> updatePhotoUrl(String? url) async {
+    final data = _userData;
+    if (data == null) return;
+    _userData = {
+      ...data,
+      'user': {...?(data['user'] as Map<String, dynamic>?), 'photo_url': url},
+    };
+    await _apiService.saveUserData(_userData!);
+    notifyListeners();
+  }
+
   /// Pakai data akun tersimpan saat server tidak bisa dihubungi.
   Future<bool> _restoreCachedUser() async {
     final cached = await _apiService.getUserData();

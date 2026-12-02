@@ -1,115 +1,107 @@
-import 'dart:io';
-
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Mengelola foto profil satu pengguna: pilih dari kamera/galeri, simpan
-/// permanen di perangkat, dan hapus.
+import '../constants/api_constants.dart';
+import '../network/api_service.dart';
+
+/// Gagal mengunggah/menghapus foto; [message] siap ditampilkan ke pengguna.
+class ProfilePhotoException implements Exception {
+  final String message;
+  const ProfilePhotoException(this.message);
+}
+
+/// Mengelola foto profil akun yang login: pilih dari kamera/galeri, unggah
+/// ke server, dan hapus. Foto tersimpan di server (kontrak API §2), jadi ikut
+/// tampil di HP lain dan setelah aplikasi dipasang ulang.
 ///
-/// Dipakai bersama oleh profil guru dan wali murid, sehingga logikanya tidak
-/// ditulis dua kali. UI cukup mendengarkan perubahan lewat [ListenableBuilder].
-///
-/// TODO(api): setelah endpoint upload foto tersedia, unggah file di [pick]
-/// lalu pakai URL dari backend sebagai sumber utama.
+/// Dipakai bersama oleh profil guru dan wali murid. UI mendengarkan
+/// perubahan lewat [ListenableBuilder]; [onChanged] memberi tahu pemilik data
+/// akun (AuthProvider) agar `photo_url` yang tersimpan ikut berganti.
 class ProfilePhotoController extends ChangeNotifier {
-  /// Pembeda pemilik foto, misal "teacher_12" atau "parent_20260001",
-  /// supaya foto antar akun di satu HP tidak tertukar.
+  /// Pembeda akun, supaya controller dibuat ulang saat akun berganti.
   final String ownerKey;
+  final ApiService _api;
   final ImagePicker _picker;
+  final ValueChanged<String?>? onChanged;
 
-  ProfilePhotoController({required this.ownerKey, ImagePicker? picker})
-    : _picker = picker ?? ImagePicker();
+  ProfilePhotoController({
+    required this.ownerKey,
+    String? initialPhotoUrl,
+    this.onChanged,
+    ApiService? api,
+    ImagePicker? picker,
+  }) : _photoUrl = initialPhotoUrl,
+       _api = api ?? ApiService(),
+       _picker = picker ?? ImagePicker();
 
-  static const _folderName = 'profile_photos';
-
-  String? _localPath;
+  String? _photoUrl;
   bool _isBusy = false;
 
-  /// Lokasi file foto lokal (atau blob URL di web). Null bila belum ada foto.
-  String? get localPath => _localPath;
-  bool get hasPhoto => _localPath != null;
+  /// URL foto dari server. Null bila belum ada foto.
+  String? get photoUrl => _photoUrl;
+  bool get hasPhoto => _photoUrl != null;
   bool get isBusy => _isBusy;
 
-  String get _prefsKey => 'profile_photo_$ownerKey';
-
-  /// Memuat foto yang pernah disimpan. Dipanggil sekali saat halaman dibuka.
-  Future<void> load() async {
-    if (kIsWeb) return; // Web tidak punya penyimpanan file permanen.
-
-    final prefs = await SharedPreferences.getInstance();
-    final path = prefs.getString(_prefsKey);
-    if (path != null && await File(path).exists()) {
-      _localPath = path;
-      notifyListeners();
-    } else if (path != null) {
-      await prefs.remove(_prefsKey); // File sudah terhapus dari perangkat.
-    }
-  }
-
-  /// Membuka kamera/galeri. Mengembalikan false bila pengguna membatalkan.
-  /// Error izin (misal akses kamera ditolak) diteruskan ke pemanggil.
+  /// Membuka kamera/galeri lalu mengunggah. Mengembalikan false bila pengguna
+  /// membatalkan. Error izin (PlatformException) diteruskan ke pemanggil;
+  /// gagal unggah dilempar sebagai [ProfilePhotoException].
   Future<bool> pick(ImageSource source) async {
     if (_isBusy) return false;
+    final picked = await _picker.pickImage(
+      source: source,
+      maxWidth: 720, // Cukup tajam untuk avatar, ukuran file tetap kecil.
+      imageQuality: 85,
+      preferredCameraDevice: CameraDevice.front,
+    );
+    if (picked == null) return false;
+    await upload(picked);
+    return true;
+  }
+
+  /// Mengunggah [file] sebagai foto profil baru.
+  Future<void> upload(XFile file) => _run(() async {
+    final name = file.name.isEmpty ? 'foto.jpg' : file.name;
+    final form = FormData.fromMap({
+      'photo': kIsWeb
+          ? MultipartFile.fromBytes(await file.readAsBytes(), filename: name)
+          : await MultipartFile.fromFile(file.path, filename: name),
+    });
+    final response = await _api.post(ApiConstants.profilePhoto, data: form);
+    return (response.data['data'] as Map<String, dynamic>)['photo_url'] as String?;
+  });
+
+  Future<void> remove() => _run(() async {
+    await _api.delete(ApiConstants.profilePhoto);
+    return null;
+  });
+
+  Future<void> _run(Future<String?> Function() request) async {
     _setBusy(true);
-
     try {
-      final picked = await _picker.pickImage(
-        source: source,
-        maxWidth: 720, // Cukup tajam untuk avatar, ukuran file tetap kecil.
-        imageQuality: 85,
-        preferredCameraDevice: CameraDevice.front,
-      );
-      if (picked == null) return false;
-
-      if (kIsWeb) {
-        _localPath = picked.path;
-        return true;
-      }
-
-      // File dari image_picker ada di folder cache yang bisa dibersihkan OS,
-      // jadi disalin ke folder dokumen aplikasi agar permanen.
-      final docs = await getApplicationDocumentsDirectory();
-      final folder = Directory('${docs.path}/$_folderName');
-      await folder.create(recursive: true);
-
-      // Nama file memakai timestamp: Flutter meng-cache gambar berdasarkan
-      // path, jadi path baru memastikan foto yang tampil langsung berganti.
-      final stamp = DateTime.now().millisecondsSinceEpoch;
-      final target = '${folder.path}/${_safeKey}_$stamp.jpg';
-      await picked.saveTo(target);
-
-      await _deleteFile(_localPath);
-      _localPath = target;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, target);
-      return true;
+      _photoUrl = await request();
+      onChanged?.call(_photoUrl);
+    } on DioException catch (e) {
+      throw ProfilePhotoException(_messageOf(e));
     } finally {
       _setBusy(false);
     }
   }
-
-  Future<void> remove() async {
-    if (!kIsWeb) {
-      await _deleteFile(_localPath);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_prefsKey);
-    }
-    _localPath = null;
-    notifyListeners();
-  }
-
-  String get _safeKey => ownerKey.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
 
   void _setBusy(bool value) {
     _isBusy = value;
     notifyListeners();
   }
 
-  static Future<void> _deleteFile(String? path) async {
-    if (kIsWeb || path == null) return;
-    final file = File(path);
-    if (await file.exists()) await file.delete();
+  static String _messageOf(DioException e) {
+    final body = e.response?.data;
+    if (body is Map) {
+      final errors = body['errors'];
+      if (errors is Map && errors['photo'] is List && (errors['photo'] as List).isNotEmpty) {
+        return (errors['photo'] as List).first.toString();
+      }
+      if (body['message'] is String) return body['message'] as String;
+    }
+    return 'Gagal menyimpan foto. Periksa koneksi ke server.';
   }
 }

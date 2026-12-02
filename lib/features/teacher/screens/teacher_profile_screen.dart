@@ -43,7 +43,12 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     final ownerKey = 'teacher_$id';
     if (_photo?.ownerKey != ownerKey) {
       _photo?.dispose();
-      _photo = ProfilePhotoController(ownerKey: ownerKey)..load();
+      final auth = context.read<AuthProvider>();
+      _photo = ProfilePhotoController(
+        ownerKey: ownerKey,
+        initialPhotoUrl: auth.photoUrl,
+        onChanged: auth.updatePhotoUrl,
+      );
     }
   }
 
@@ -220,9 +225,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
             builder: (context, _) => ProfileAvatar(
               size: 94,
               initials: nameInitials(fullName, fallback: 'G'),
-              localPath: photo.localPath,
-              // TODO(api): isi dengan URL foto guru dari backend bila tersedia.
-              photoUrl: null,
+              photoUrl: photo.photoUrl,
               isLoading: photo.isBusy,
               onTap: () => showChangeProfilePhotoFlow(context, photo),
             ),

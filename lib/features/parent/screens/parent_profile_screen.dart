@@ -41,7 +41,12 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     final ownerKey = 'parent_$accountKey';
     if (_photo?.ownerKey != ownerKey) {
       _photo?.dispose();
-      _photo = ProfilePhotoController(ownerKey: ownerKey)..load();
+      final auth = context.read<AuthProvider>();
+      _photo = ProfilePhotoController(
+        ownerKey: ownerKey,
+        initialPhotoUrl: auth.photoUrl,
+        onChanged: auth.updatePhotoUrl,
+      );
     }
   }
 
@@ -114,8 +119,7 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
             profile: profile,
             avatar: ProfileAvatar(
               initials: nameInitials(profile.fullName, fallback: 'W'),
-              localPath: photo.localPath,
-              photoUrl: profile.photoUrl,
+              photoUrl: photo.photoUrl,
               isLoading: photo.isBusy,
               onTap: () => showChangeProfilePhotoFlow(context, photo),
             ),
