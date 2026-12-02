@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'attendance_list_screen.dart';
+import 'class_session_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
 
 // CLASS HALAMAN ABSENSI BERHASIL
@@ -167,14 +167,11 @@ class AttendanceSuccessScreen extends StatelessWidget {
                 width: double.infinity,
                 height: 48,
                 child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AttendanceListScreen(schedule: schedule),
-                      ),
-                    );
-                  },
+                  // Kembali ke Sesi Kelas (melewati pemindai).
+                  onPressed: () => Navigator.popUntil(
+                    context,
+                    (route) => route.settings.name == ClassSessionScreen.routeName || route.isFirst,
+                  ),
                   style: OutlinedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF0869D5),

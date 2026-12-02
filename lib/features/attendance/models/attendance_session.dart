@@ -44,6 +44,9 @@ class StudentAttendance {
   String? get note => attendanceNote(status, method, checkInTime);
   final String? checkInTime;
 
+  /// Wajah sudah didaftarkan admin; tanpa ini scan wajah pasti gagal.
+  final bool faceEnrolled;
+
   const StudentAttendance({
     required this.studentId,
     required this.nis,
@@ -51,6 +54,7 @@ class StudentAttendance {
     required this.status,
     this.method,
     this.checkInTime,
+    this.faceEnrolled = false,
   });
 
   bool get byFaceScan => method == 'face_scan';
@@ -62,6 +66,7 @@ class StudentAttendance {
     status: AttendanceStatus.fromApi(json['status']?.toString()),
     method: json['method']?.toString(),
     checkInTime: json['check_in_time']?.toString(),
+    faceEnrolled: json['face_enrolled'] == true,
   );
 }
 
@@ -73,15 +78,26 @@ class AttendanceSession {
   final String timeRange; // "07.00 - 08.30"
   final List<StudentAttendance> students;
 
+  /// Scan wajah hanya selama jam pelajaran; koreksi manual sampai akhir hari.
+  /// Keduanya false untuk tanggal lampau (hanya dilihat).
+  final bool scanOpen;
+  final bool manualOpen;
+  final String? confirmedAt; // "06:55:00": guru sudah konfirmasi mulai mengajar
+
   const AttendanceSession({
     required this.scheduleId,
     required this.className,
     required this.subject,
     required this.timeRange,
     required this.students,
+    this.scanOpen = true,
+    this.manualOpen = true,
+    this.confirmedAt,
   });
 
   int countOf(AttendanceStatus status) => students.where((s) => s.status == status).length;
+
+  int get notEnrolledCount => students.where((s) => !s.faceEnrolled).length;
 
   factory AttendanceSession.fromJson(Map<String, dynamic> json) {
     final schedule = json['schedule'] as Map<String, dynamic>;
@@ -90,6 +106,10 @@ class AttendanceSession {
       className: schedule['class_name']?.toString() ?? '-',
       subject: schedule['subject']?.toString() ?? '-',
       timeRange: _timeRange(schedule['time']?.toString() ?? ''),
+      // Respons lama belum punya field ini: anggap terbuka, server tetap yang memutuskan.
+      scanOpen: schedule['scan_open'] as bool? ?? true,
+      manualOpen: schedule['manual_open'] as bool? ?? true,
+      confirmedAt: schedule['confirmed_at'] as String?,
       students: [
         for (final s in json['students'] as List<dynamic>)
           StudentAttendance.fromJson(s as Map<String, dynamic>),

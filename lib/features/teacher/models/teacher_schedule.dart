@@ -16,6 +16,39 @@ enum TeacherPresence {
       values.firstWhere((p) => p.apiValue == value, orElse: () => notConfirmed);
 }
 
+/// Ringkasan presensi siswa satu jadwal hari ini (kartu dashboard).
+class AttendanceSummary {
+  final int total;
+  final int hadir;
+  final int sakit;
+  final int izin;
+  final int alpa;
+  final int belumAbsen;
+
+  const AttendanceSummary({
+    required this.total,
+    required this.hadir,
+    required this.sakit,
+    required this.izin,
+    required this.alpa,
+    required this.belumAbsen,
+  });
+
+  int get recorded => total - belumAbsen;
+
+  factory AttendanceSummary.fromJson(Map<String, dynamic> json) {
+    int n(String key) => (json[key] as num?)?.toInt() ?? 0;
+    return AttendanceSummary(
+      total: n('total_students'),
+      hadir: n('hadir'),
+      sakit: n('sakit'),
+      izin: n('izin'),
+      alpa: n('alpa'),
+      belumAbsen: n('belum_absen'),
+    );
+  }
+}
+
 class TeacherSchedule {
   /// Konfirmasi mulai mengajar dibuka sekian menit sebelum jam mulai.
   static const startEarlyMinutes = 15;
@@ -35,6 +68,7 @@ class TeacherSchedule {
   final String? substituteTeacherName;
   final TeacherPresence presence;
   final String? confirmedAt; // "07:28:40"
+  final AttendanceSummary? summary;
 
   const TeacherSchedule({
     required this.id,
@@ -50,6 +84,7 @@ class TeacherSchedule {
     this.substituteTeacherName,
     this.presence = TeacherPresence.notConfirmed,
     this.confirmedAt,
+    this.summary,
   });
 
   factory TeacherSchedule.fromJson(Map<String, dynamic> json) {
@@ -67,6 +102,9 @@ class TeacherSchedule {
       substituteTeacherName: json['substitute_teacher_name'] as String?,
       presence: TeacherPresence.fromApi(json['teacher_attendance_status'] as String?),
       confirmedAt: json['confirmed_at'] as String?,
+      summary: json['attendance_summary'] is Map<String, dynamic>
+          ? AttendanceSummary.fromJson(json['attendance_summary'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -87,6 +125,12 @@ class TeacherSchedule {
   bool isStartWindowOpen(DateTime now) {
     final minutes = now.hour * 60 + now.minute;
     return minutes >= startMinutes - startEarlyMinutes && minutes <= endMinutes;
+  }
+
+  /// "06.45": jam tombol Konfirmasi Mulai Mengajar bisa ditekan.
+  String get startWindowOpensAt {
+    final m = startMinutes - startEarlyMinutes;
+    return '${(m ~/ 60).toString().padLeft(2, '0')}.${(m % 60).toString().padLeft(2, '0')}';
   }
 
   bool canReportUnavailable(DateTime now) =>

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import 'face_scan_screen.dart';
+import 'class_session_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
 import '../../teacher/providers/teacher_provider.dart';
 
 // CLASS HALAMAN KONFIRMASI MENGAJAR
 // Menekan tombol mencatat kehadiran guru di server (POST /teacher/attendance/start),
-// lalu membuka pemindai wajah untuk presensi siswa.
+// lalu membuka Sesi Kelas (pusat presensi siswa).
 class TeachingConfirmationScreen extends StatefulWidget {
   final TeacherSchedule schedule;
 
@@ -26,7 +26,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
 
   Future<void> _confirm() async {
     // Sudah dikonfirmasi sebelumnya: langsung ke presensi siswa.
-    if (schedule.isStarted) return _openScanner();
+    if (schedule.isStarted) return _openSession();
 
     setState(() {
       _saving = true;
@@ -44,14 +44,11 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(result.message), behavior: SnackBarBehavior.floating),
     );
-    _openScanner();
+    _openSession();
   }
 
-  void _openScanner() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => FaceScanScreen(schedule: schedule)),
-    );
+  void _openSession() {
+    Navigator.pushReplacement(context, ClassSessionScreen.route(schedule));
   }
 
   String _statusText(DateTime now) {

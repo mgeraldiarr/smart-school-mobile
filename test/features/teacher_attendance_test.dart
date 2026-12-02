@@ -63,6 +63,7 @@ class FakeApi extends ApiService {
 }
 
 void main() {
+  summaryTests();
   group('TeacherSchedule (kehadiran guru)', () {
     test('status kehadiran guru dan pengganti dibaca dari server', () {
       final s = TeacherSchedule.fromJson(scheduleJson(
@@ -172,5 +173,23 @@ void main() {
       expect(api.posts.single.$1, '/teacher/attendance/unavailable');
       expect(api.posts.single.$2, {'schedule_id': 12, 'date': '2026-11-23', 'reason': 'Sakit', 'note': 'Demam'});
     });
+  });
+}
+
+void summaryTests() {
+  test('ringkasan hadir per jadwal untuk kartu dashboard', () {
+    final s = TeacherSchedule.fromJson({
+      ...scheduleJson(),
+      'attendance_summary': {'total_students': 30, 'hadir': 24, 'sakit': 1, 'izin': 0, 'alpa': 5, 'belum_absen': 0},
+    });
+
+    expect(s.summary?.hadir, 24);
+    expect(s.summary?.total, 30);
+    expect(s.summary?.recorded, 30);
+    expect(TeacherSchedule.fromJson(scheduleJson()).summary, isNull);
+  });
+
+  test('jam konfirmasi dibuka: 15 menit sebelum mulai', () {
+    expect(TeacherSchedule.fromJson(scheduleJson()).startWindowOpensAt, '06.45');
   });
 }

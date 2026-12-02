@@ -4,13 +4,21 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/teacher_schedule.dart';
 
-/// Kartu jadwal mengajar. Jika [onStart] diisi, kartu tampil sebagai jadwal
-/// aktif lengkap dengan tombol "Mulai Mengajar" dan "Berhalangan".
+/// Kartu jadwal mengajar hari ini. Tombolnya mengikuti keadaan pelajaran:
+/// - belum dikonfirmasi & waktu konfirmasi dibuka: Mulai Mengajar (+ Berhalangan)
+/// - sudah dikonfirmasi: Lanjutkan Presensi
+/// - sudah selesai: Lihat Kehadiran (koreksi manual sampai akhir hari)
+/// - diserahkan ke guru pengganti: tanpa tombol
+/// Tanpa callback, kartu hanya menampilkan info.
 class ScheduleCard extends StatelessWidget {
   final TeacherSchedule schedule;
   final ScheduleStatus status;
   final bool isNext;
+
+  /// Kartu utama (pelajaran yang sedang/akan berlangsung) diberi bingkai biru.
+  final bool highlight;
   final VoidCallback? onStart;
+  final VoidCallback? onOpenSession;
   final VoidCallback? onUnavailable;
 
   const ScheduleCard({
@@ -18,11 +26,30 @@ class ScheduleCard extends StatelessWidget {
     required this.schedule,
     required this.status,
     this.isNext = false,
+    this.highlight = false,
     this.onStart,
+    this.onOpenSession,
     this.onUnavailable,
   });
 
-  bool get _isActive => onStart != null;
+  bool get _isActive => highlight;
+
+  /// Tombol utama (label, aksi), atau null bila tidak ada.
+  (String, VoidCallback?)? _primaryAction(DateTime now) {
+    if (schedule.handedOver || onOpenSession == null) return null;
+    if (status == ScheduleStatus.finished) return ('Lihat Kehadiran', onOpenSession);
+    if (schedule.isStarted) return ('Lanjutkan Presensi', onOpenSession);
+    if (schedule.isStartWindowOpen(now)) return ('Mulai Mengajar', onStart);
+    return null;
+  }
+
+  /// "24/30 sudah diabsen • 22 hadir" setelah pelajaran dimulai/selesai.
+  String? get _summaryText {
+    final s = schedule.summary;
+    if (s == null || s.total == 0) return null;
+    if (!schedule.isStarted && status != ScheduleStatus.finished) return null;
+    return '${s.recorded}/${s.total} sudah diabsen • ${s.hadir} hadir';
+  }
 
   /// Keterangan kehadiran guru hari ini (dari GET /teacher/schedules?date=).
   (String, Color)? get _presenceNote {
@@ -45,6 +72,10 @@ class ScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final primary = _primaryAction(now);
+    final showUnavailable = onUnavailable != null && schedule.canReportUnavailable(now);
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -134,20 +165,36 @@ class ScheduleCard extends StatelessWidget {
                         const SizedBox(height: 10),
                         _PresenceNote(text: _presenceNote!.$1, color: _presenceNote!.$2),
                       ],
-                      // Pelajaran yang sudah diserahkan ke pengganti tidak bisa dijalankan.
-                      if (_isActive && !schedule.handedOver) ...[
+                      if (_summaryText != null) ...[
+                        const SizedBox(height: 6),
+                        _PresenceNote(text: _summaryText!, color: AppColors.brandBlue, icon: Icons.groups_outlined),
+                      ],
+                      if (onOpenSession != null &&
+                          !schedule.handedOver &&
+                          !schedule.isStarted &&
+                          status == ScheduleStatus.upcoming &&
+                          !schedule.isStartWindowOpen(now)) ...[
+                        const SizedBox(height: 6),
+                        _PresenceNote(
+                          text: 'Konfirmasi mengajar dibuka pukul ${schedule.startWindowOpensAt}',
+                          color: AppColors.textMuted,
+                          icon: Icons.lock_clock_outlined,
+                        ),
+                      ],
+                      if (primary != null || showUnavailable) ...[
                         const SizedBox(height: 16),
                         Row(
                           children: [
-                            Expanded(
-                              child: _ActionButton(
-                                label: schedule.isStarted ? 'Lanjutkan Presensi' : 'Mulai Mengajar',
-                                filled: true,
-                                onPressed: onStart,
+                            if (primary != null)
+                              Expanded(
+                                child: _ActionButton(
+                                  label: primary.$1,
+                                  filled: true,
+                                  onPressed: primary.$2,
+                                ),
                               ),
-                            ),
-                            if (schedule.canReportUnavailable(DateTime.now())) ...[
-                              const SizedBox(width: 10),
+                            if (primary != null && showUnavailable) const SizedBox(width: 10),
+                            if (showUnavailable)
                               Expanded(
                                 child: _ActionButton(
                                   label: 'Berhalangan',
@@ -155,7 +202,6 @@ class ScheduleCard extends StatelessWidget {
                                   onPressed: onUnavailable,
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ],
@@ -174,14 +220,15 @@ class ScheduleCard extends StatelessWidget {
 class _PresenceNote extends StatelessWidget {
   final String text;
   final Color color;
+  final IconData icon;
 
-  const _PresenceNote({required this.text, required this.color});
+  const _PresenceNote({required this.text, required this.color, this.icon = Icons.person_pin_outlined});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(Icons.person_pin_outlined, size: 15, color: color),
+        Icon(icon, size: 15, color: color),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
