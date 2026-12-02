@@ -9,9 +9,12 @@ import '../models/attendance_session.dart';
 /// koreksi manual guru (POST /teacher/attendance/manual) per siswa.
 class AttendanceSessionController extends ChangeNotifier {
   final int scheduleId;
+
+  /// "YYYY-MM-DD" untuk pertemuan lampau (riwayat, hanya dilihat); null = hari ini.
+  final String? date;
   final ApiService _api;
 
-  AttendanceSessionController({required this.scheduleId, ApiService? api})
+  AttendanceSessionController({required this.scheduleId, this.date, ApiService? api})
     : _api = api ?? ApiService();
 
   AttendanceSession? _session;
@@ -38,7 +41,7 @@ class AttendanceSessionController extends ChangeNotifier {
     try {
       final response = await _api.get(
         ApiConstants.sessionAttendance,
-        queryParameters: {'schedule_id': scheduleId},
+        queryParameters: {'schedule_id': scheduleId, 'date': ?date},
       );
       _session = AttendanceSession.fromJson(response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {

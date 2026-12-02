@@ -23,6 +23,7 @@ class ApiConstants {
   static const String faceScan = '/attendance/face-scan';
   static const String sessionAttendance = '/teacher/attendance/session';
   static const String manualAttendance = '/teacher/attendance/manual';
+  static const String attendanceHistory = '/teacher/attendance/history';
   static const String teacherAttendanceStart = '/teacher/attendance/start';
   static const String teacherAttendanceUnavailable = '/teacher/attendance/unavailable';
   static const String faceEmbeddings = '/teacher/attendance/face-embeddings';
