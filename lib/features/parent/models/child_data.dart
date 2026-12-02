@@ -1,6 +1,6 @@
 import '../../attendance/models/attendance_session.dart';
-import '../../teacher/models/teacher_schedule.dart' show TeacherPresence;
-export '../../teacher/models/teacher_schedule.dart' show TeacherPresence;
+import '../../teacher/models/teacher_schedule.dart' show LessonCancellation, TeacherPresence;
+export '../../teacher/models/teacher_schedule.dart' show LessonCancellation, TeacherPresence;
 
 /// Data anak untuk wali murid, semuanya dari server:
 /// - [ChildToday]        GET /parent/student-status
@@ -44,6 +44,9 @@ class ChildLesson {
   final TeacherPresence teacherStatus;
   final String? substituteTeacher;
 
+  /// Pelajaran ditiadakan hari itu (libur/jam kosong).
+  final LessonCancellation? cancellation;
+
   const ChildLesson({
     required this.subject,
     required this.teacher,
@@ -54,6 +57,7 @@ class ChildLesson {
     this.method,
     this.teacherStatus = TeacherPresence.notConfirmed,
     this.substituteTeacher,
+    this.cancellation,
   });
 
   String get timeRange => '$start - $end';
@@ -64,8 +68,10 @@ class ChildLesson {
   /// Guru yang benar-benar mengajar hari ini.
   String get actualTeacher => substituteTeacher ?? teacher;
 
+  bool get isCancelled => cancellation != null;
+
   /// Keterangan singkat untuk wali, atau null bila belum ada kabar.
-  String? get teacherNote => switch (teacherStatus) {
+  String? get teacherNote => cancellation?.label ?? switch (teacherStatus) {
     TeacherPresence.substituted => 'Guru pengganti: ${substituteTeacher ?? '-'}',
     TeacherPresence.unavailable => 'Guru berhalangan',
     TeacherPresence.present => 'Guru hadir',
@@ -113,17 +119,18 @@ class ChildToday {
               method: s['method']?.toString(),
               teacherStatus: TeacherPresence.fromApi(s['teacher_status']?.toString()),
               substituteTeacher: s['substitute_teacher']?.toString(),
+              cancellation: LessonCancellation.fromJson(s['exception']),
             );
           }(),
       ],
     );
   }
 
-  /// Pelajaran yang belum dimulai pada jam [now]; null bila sudah habis.
+  /// Pelajaran yang belum dimulai pada jam [now] dan tidak ditiadakan; null bila sudah habis.
   ChildLesson? nextLesson(DateTime now) {
     final current = now.hour * 60 + now.minute;
     for (final l in lessons) {
-      if (_minutes(l.start) > current) return l;
+      if (!l.isCancelled && _minutes(l.start) > current) return l;
     }
     return null;
   }

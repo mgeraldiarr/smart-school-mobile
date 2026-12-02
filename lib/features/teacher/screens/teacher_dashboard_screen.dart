@@ -112,8 +112,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     final remaining = teacher.remainingSchedules(now);
     final finished = [
       for (final s in teacher.todaySchedules)
-        if (s.statusAt(now) == ScheduleStatus.finished) s,
+        if (!s.isCancelled && s.statusAt(now) == ScheduleStatus.finished) s,
     ];
+    final cancelled = teacher.cancelledSchedules;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,7 +167,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             message: 'Tidak ada jadwal mengajar hari ini.',
           )
         else ...[
-          if (remaining.isEmpty)
+          if (remaining.isEmpty && finished.isEmpty)
+            const SizedBox.shrink()
+          else if (remaining.isEmpty)
             const Padding(
               padding: EdgeInsets.only(bottom: 14),
               child: _InfoState(
@@ -191,6 +194,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             ),
             const SizedBox(height: 14),
             for (final schedule in finished) _card(schedule, now),
+          ],
+          if (cancelled.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const _SectionTitle(
+              title: 'Ditiadakan',
+              subtitle: 'Libur atau jam kosong dari sekolah',
+            ),
+            const SizedBox(height: 14),
+            for (final schedule in cancelled) _card(schedule, now),
           ],
         ],
       ],

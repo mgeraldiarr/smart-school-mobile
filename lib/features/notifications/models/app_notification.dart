@@ -21,7 +21,7 @@ enum NotificationKind {
     'student_attendance' => attendance,
     'student_absent' => absent,
     'grade_posted' || 'grade_updated' => grade,
-    'schedule_changed' => schedule,
+    'schedule_changed' || 'schedule_exception' => schedule,
     'homeroom_assigned' => homeroom,
     'substitute_assigned' || 'teacher_substituted' => substitute,
     _ => info,
