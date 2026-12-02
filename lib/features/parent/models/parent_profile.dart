@@ -9,7 +9,11 @@ class ParentProfile {
   /// URL foto profil. Null berarti UI menampilkan avatar inisial.
   final String? photoUrl;
 
+  /// Anak awal: yang NIS-nya dipakai masuk.
   final LinkedStudent? student;
+
+  /// Semua anak yang tertaut ke akun ini (wali bisa punya lebih dari satu anak).
+  final List<LinkedStudent> children;
 
   /// Pengenal unik akun di perangkat ini (dipakai untuk kunci foto profil).
   final String accountKey;
@@ -20,7 +24,18 @@ class ParentProfile {
     required this.email,
     this.photoUrl,
     this.student,
+    this.children = const [],
   });
+
+  bool get hasManyChildren => children.length > 1;
+
+  /// Anak dengan [id], atau anak awal bila tidak ditemukan / [id] null.
+  LinkedStudent? childById(int? id) {
+    for (final c in children) {
+      if (id != null && c.id == id) return c;
+    }
+    return student;
+  }
 
   /// Membaca `AuthProvider.userData`, baik dari respons login maupun `/auth/me`.
   ///
@@ -55,7 +70,27 @@ class ParentProfile {
           _string(parent?['avatar_url']) ??
           _string(user?['photo_url']),
       student: student == null ? null : LinkedStudent.fromJson(student),
+      children: _children(
+        linkedStudents: parent?['students'],
+        loginChildren: data?['children'],
+        fallback: student,
+      ),
     );
+  }
+
+  /// `/auth/me` mengirim `profile.students`, respons login mengirim `children`.
+  static List<LinkedStudent> _children({
+    required dynamic linkedStudents,
+    required dynamic loginChildren,
+    required Map<String, dynamic>? fallback,
+  }) {
+    List<Map<String, dynamic>> maps(dynamic v) =>
+        v is List ? v.whereType<Map<String, dynamic>>().toList() : const [];
+    final fromMe = maps(linkedStudents);
+    final source = fromMe.isNotEmpty ? fromMe : maps(loginChildren);
+    if (source.isEmpty) return [if (fallback != null) LinkedStudent.fromJson(fallback)];
+    return [for (final s in source) LinkedStudent.fromJson(s)]
+      ..sort((a, b) => a.fullName.compareTo(b.fullName));
   }
 
   /// `/auth/me` mengirim semua anak (`students`), sedangkan login hanya anak
@@ -81,17 +116,20 @@ class ParentProfile {
       email: email ?? this.email,
       photoUrl: photoUrl,
       student: student,
+      children: children,
     );
   }
 }
 
 /// Anak (siswa) yang terhubung dengan akun wali murid.
 class LinkedStudent {
+  final int? id;
   final String fullName;
   final String nis;
   final String className;
 
   const LinkedStudent({
+    this.id,
     required this.fullName,
     required this.nis,
     required this.className,
@@ -101,6 +139,7 @@ class LinkedStudent {
     // Kelas bisa dikirim sebagai string (`class_name`) atau objek (`class.name`)
     final classMap = _map(json['class']) ?? _map(json['school_class']);
     return LinkedStudent(
+      id: json['id'] is num ? (json['id'] as num).toInt() : int.tryParse('${json['id'] ?? ''}'),
       fullName: _string(json['full_name']) ?? _string(json['name']) ?? '-',
       nis: _string(json['nis']) ?? '-',
       className:

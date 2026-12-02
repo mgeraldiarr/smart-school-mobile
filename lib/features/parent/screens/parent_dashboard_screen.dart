@@ -60,7 +60,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
   @override
   Widget build(BuildContext context) {
     final parent = context.watch<ParentProvider>();
-    final login = ParentProfile.fromUserData(context.watch<AuthProvider>().userData).student;
+    final profile = ParentProfile.fromUserData(context.watch<AuthProvider>().userData);
+    // Anak yang sedang ditampilkan; sebelum data server datang, pakai data login.
+    final login = profile.childById(parent.studentId);
     final today = parent.today;
     final now = DateTime.now();
 
@@ -86,6 +88,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
               nis: nis,
               homeroom: today?.homeroomTeacher,
               liveStatus: today?.liveStatus,
+              onSwitch: profile.hasManyChildren ? () => _pickChild(profile) : null,
             ),
           ),
           SliverToBoxAdapter(
@@ -244,12 +247,45 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
     );
   }
 
+  /// Wali dengan beberapa anak: pilih anak yang ditampilkan di semua tab.
+  Future<void> _pickChild(ParentProfile profile) async {
+    final parent = context.read<ParentProvider>();
+    final current = profile.childById(parent.studentId);
+    final picked = await showModalBottomSheet<LinkedStudent>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Pilih anak', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            for (final child in profile.children)
+              ListTile(
+                leading: const Icon(Icons.person_rounded, color: AppColors.brandBlue),
+                title: Text(child.fullName, style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                subtitle: Text('Kelas ${child.className} • NIS ${child.nis}', style: GoogleFonts.poppins(fontSize: 12)),
+                trailing: child.nis == current?.nis ? const Icon(Icons.check_circle, color: AppColors.brandBlue) : null,
+                onTap: () => Navigator.pop(ctx, child),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked?.id != null && picked!.nis != current?.nis) await parent.selectChild(picked.id!);
+  }
+
   Widget _studentCard({
     required String studentName,
     required String className,
     required String nis,
     required String? homeroom,
     required String? liveStatus,
+    VoidCallback? onSwitch,
   }) {
     final present = liveStatus == 'Hadir di Sekolah';
     return Container(
@@ -286,6 +322,22 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
                 Text('Kelas $className • NIS $nis', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
                 if (homeroom != null)
                   Text('Wali kelas: $homeroom', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
+                if (onSwitch != null)
+                  InkWell(
+                    onTap: onSwitch,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.swap_horiz_rounded, size: 16, color: AppColors.brandBlue),
+                          const SizedBox(width: 4),
+                          Text('Ganti anak',
+                              style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brandBlue)),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

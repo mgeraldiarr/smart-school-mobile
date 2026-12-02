@@ -126,9 +126,10 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
           child: Column(
             children: [
               _IdentityCard(profile: profile),
-              if (student != null) ...[
+              // Semua anak yang tertaut; akun lama tanpa daftar anak memakai anak login.
+              for (final child in profile.children.isNotEmpty ? profile.children : [?student]) ...[
                 const SizedBox(height: 18),
-                _LinkedStudentCard(student: student),
+                _LinkedStudentCard(student: child),
               ],
               const SizedBox(height: 18),
               _ActionList(
