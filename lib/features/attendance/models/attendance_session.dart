@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../teacher/models/teacher_schedule.dart' show LessonCancellation;
+
 /// Status presensi siswa, sama dengan enum resmi backend (kontrak API §1).
 /// `Belum_Absen` hanya muncul di respons dan tidak pernah dikirim.
 enum AttendanceStatus {
@@ -84,6 +86,9 @@ class AttendanceSession {
   final bool manualOpen;
   final String? confirmedAt; // "06:55:00": guru sudah konfirmasi mulai mengajar
 
+  /// Pelajaran ditiadakan (libur/jam kosong); sesi hanya bisa dilihat.
+  final LessonCancellation? cancellation;
+
   const AttendanceSession({
     required this.scheduleId,
     required this.className,
@@ -93,6 +98,7 @@ class AttendanceSession {
     this.scanOpen = true,
     this.manualOpen = true,
     this.confirmedAt,
+    this.cancellation,
   });
 
   int countOf(AttendanceStatus status) => students.where((s) => s.status == status).length;
@@ -110,6 +116,7 @@ class AttendanceSession {
       scanOpen: schedule['scan_open'] as bool? ?? true,
       manualOpen: schedule['manual_open'] as bool? ?? true,
       confirmedAt: schedule['confirmed_at'] as String?,
+      cancellation: LessonCancellation.fromJson(schedule['exception']),
       students: [
         for (final s in json['students'] as List<dynamic>)
           StudentAttendance.fromJson(s as Map<String, dynamic>),

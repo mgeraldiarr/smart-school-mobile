@@ -92,6 +92,9 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
 
   /// Penjelasan aturan saat ini, supaya guru tahu kenapa tombol mati.
   (String, IconData, Color) _rules(AttendanceSession session) {
+    if (session.cancellation case final c?) {
+      return ('Pelajaran ini ditiadakan (${c.label}). Tidak ada presensi.', Icons.event_busy_outlined, const Color(0xFFB45309));
+    }
     if (session.scanOpen) {
       return (
         'Pelajaran sedang berlangsung. Scan wajah siswa, atau ketuk status untuk mengubah manual.',

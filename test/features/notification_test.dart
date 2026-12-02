@@ -58,7 +58,7 @@ void main() {
     });
 
     test('jenis yang belum dikenal tetap tampil sebagai info umum', () {
-      expect(NotificationKind.fromType('schedule_exception'), NotificationKind.info);
+      expect(NotificationKind.fromType('jenis_baru_dari_server'), NotificationKind.info);
       expect(NotificationKind.fromType('teacher_substituted'), NotificationKind.substitute);
       expect(NotificationKind.fromType('student_absent'), NotificationKind.absent);
       expect(NotificationKind.fromType('grade_updated'), NotificationKind.grade);

@@ -8,7 +8,7 @@ import '../models/teacher_schedule.dart';
 /// - belum dikonfirmasi & waktu konfirmasi dibuka: Mulai Mengajar (+ Berhalangan)
 /// - sudah dikonfirmasi: Lanjutkan Presensi
 /// - sudah selesai: Lihat Kehadiran (koreksi manual sampai akhir hari)
-/// - diserahkan ke guru pengganti: tanpa tombol
+/// - diserahkan ke guru pengganti atau ditiadakan (libur/jam kosong): tanpa tombol
 /// Tanpa callback, kartu hanya menampilkan info.
 class ScheduleCard extends StatelessWidget {
   final TeacherSchedule schedule;
@@ -36,7 +36,7 @@ class ScheduleCard extends StatelessWidget {
 
   /// Tombol utama (label, aksi), atau null bila tidak ada.
   (String, VoidCallback?)? _primaryAction(DateTime now) {
-    if (schedule.handedOver || onOpenSession == null) return null;
+    if (schedule.handedOver || schedule.isCancelled || onOpenSession == null) return null;
     if (status == ScheduleStatus.finished) return ('Lihat Kehadiran', onOpenSession);
     if (schedule.isStarted) return ('Lanjutkan Presensi', onOpenSession);
     if (schedule.isStartWindowOpen(now)) return ('Mulai Mengajar', onStart);
@@ -53,6 +53,7 @@ class ScheduleCard extends StatelessWidget {
 
   /// Keterangan kehadiran guru hari ini (dari GET /teacher/schedules?date=).
   (String, Color)? get _presenceNote {
+    if (schedule.cancellation case final c?) return (c.label, AppColors.warningOrange);
     if (schedule.isSubstitute) {
       return ('Anda menggantikan ${schedule.originalTeacherName ?? 'guru lain'}', AppColors.brandBlue);
     }
@@ -158,12 +159,16 @@ class ScheduleCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _StatusBadge(status: status, isNext: isNext),
+                          _StatusBadge(status: status, isNext: isNext, cancelled: schedule.isCancelled),
                         ],
                       ),
                       if (_presenceNote != null) ...[
                         const SizedBox(height: 10),
-                        _PresenceNote(text: _presenceNote!.$1, color: _presenceNote!.$2),
+                        _PresenceNote(
+                          text: _presenceNote!.$1,
+                          color: _presenceNote!.$2,
+                          icon: schedule.isCancelled ? Icons.event_busy_outlined : Icons.person_pin_outlined,
+                        ),
                       ],
                       if (_summaryText != null) ...[
                         const SizedBox(height: 6),
@@ -171,6 +176,7 @@ class ScheduleCard extends StatelessWidget {
                       ],
                       if (onOpenSession != null &&
                           !schedule.handedOver &&
+                          !schedule.isCancelled &&
                           !schedule.isStarted &&
                           status == ScheduleStatus.upcoming &&
                           !schedule.isStartWindowOpen(now)) ...[
@@ -244,12 +250,13 @@ class _PresenceNote extends StatelessWidget {
 class _StatusBadge extends StatelessWidget {
   final ScheduleStatus status;
   final bool isNext;
+  final bool cancelled;
 
-  const _StatusBadge({required this.status, required this.isNext});
+  const _StatusBadge({required this.status, required this.isNext, this.cancelled = false});
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (status) {
+    final (label, color) = cancelled ? ('Ditiadakan', AppColors.warningOrange) : switch (status) {
       ScheduleStatus.ongoing => ('Berlangsung', AppColors.successGreen),
       ScheduleStatus.finished => ('Selesai', AppColors.textMuted),
       ScheduleStatus.upcoming when isNext => (

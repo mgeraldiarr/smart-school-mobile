@@ -27,13 +27,17 @@ class TeacherProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   List<TeacherSchedule> get todaySchedules => _todaySchedules;
 
+  /// Jam mengajar hari ini, tanpa pelajaran yang ditiadakan.
   double get teachingHours =>
-      _todaySchedules.fold<int>(0, (sum, s) => sum + s.durationMinutes) / 60;
+      _todaySchedules.where((s) => !s.isCancelled).fold<int>(0, (sum, s) => sum + s.durationMinutes) / 60;
 
-  // Jadwal yang belum selesai, urut dari yang paling awal
+  // Jadwal yang belum selesai dan tidak ditiadakan, urut dari yang paling awal
   List<TeacherSchedule> remainingSchedules(DateTime now) => _todaySchedules
-      .where((s) => s.statusAt(now) != ScheduleStatus.finished)
+      .where((s) => !s.isCancelled && s.statusAt(now) != ScheduleStatus.finished)
       .toList();
+
+  /// Pelajaran hari ini yang ditiadakan (libur/jam kosong).
+  List<TeacherSchedule> get cancelledSchedules => _todaySchedules.where((s) => s.isCancelled).toList();
 
   // ==========================================
   // JADWAL MENGAJAR HARI INI

@@ -16,6 +16,25 @@ enum TeacherPresence {
       values.firstWhere((p) => p.apiValue == value, orElse: () => notConfirmed);
 }
 
+/// Pelajaran ditiadakan pada tanggal itu (kontrak API §1: `libur`, `jam_kosong`).
+/// Diatur admin di web; pelajarannya tidak bisa dimulai atau diabsen.
+class LessonCancellation {
+  final String type;
+  final String note;
+
+  const LessonCancellation({required this.type, required this.note});
+
+  bool get isHoliday => type == 'libur';
+
+  /// "Libur: Libur semester" / "Jam kosong: Rapat guru".
+  String get label => '${isHoliday ? 'Libur' : 'Jam kosong'}: $note';
+
+  /// Field `exception` dari server; null bila pelajaran tetap berjalan.
+  static LessonCancellation? fromJson(dynamic json) => json is Map
+      ? LessonCancellation(type: json['type']?.toString() ?? 'jam_kosong', note: json['note']?.toString() ?? '-')
+      : null;
+}
+
 /// Ringkasan presensi siswa satu jadwal hari ini (kartu dashboard).
 class AttendanceSummary {
   final int total;
@@ -69,6 +88,7 @@ class TeacherSchedule {
   final TeacherPresence presence;
   final String? confirmedAt; // "07:28:40"
   final AttendanceSummary? summary;
+  final LessonCancellation? cancellation;
 
   const TeacherSchedule({
     required this.id,
@@ -85,6 +105,7 @@ class TeacherSchedule {
     this.presence = TeacherPresence.notConfirmed,
     this.confirmedAt,
     this.summary,
+    this.cancellation,
   });
 
   factory TeacherSchedule.fromJson(Map<String, dynamic> json) {
@@ -105,6 +126,7 @@ class TeacherSchedule {
       summary: json['attendance_summary'] is Map<String, dynamic>
           ? AttendanceSummary.fromJson(json['attendance_summary'] as Map<String, dynamic>)
           : null,
+      cancellation: LessonCancellation.fromJson(json['exception']),
     );
   }
 
@@ -115,6 +137,9 @@ class TeacherSchedule {
   // Tampilan jam ala Indonesia: "07.00 - 08.30"
   String get timeRange =>
       '${startTime.replaceAll(':', '.')} - ${endTime.replaceAll(':', '.')}';
+
+  /// Ditiadakan hari itu (libur/jam kosong).
+  bool get isCancelled => cancellation != null;
 
   /// Guru sudah menekan "Konfirmasi Mulai Mengajar".
   bool get isStarted => confirmedAt != null;
@@ -134,7 +159,7 @@ class TeacherSchedule {
   }
 
   bool canReportUnavailable(DateTime now) =>
-      !isSubstitute && !isStarted && !handedOver && now.hour * 60 + now.minute <= endMinutes;
+      !isSubstitute && !isStarted && !handedOver && !isCancelled && now.hour * 60 + now.minute <= endMinutes;
 
   ScheduleStatus statusAt(DateTime now) {
     final nowMinutes = now.hour * 60 + now.minute;
