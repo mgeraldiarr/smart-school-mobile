@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push notification (FCM) aktif hanya bila google-services.json dari Firebase
+// Console ada di folder ini. Tanpa file itu aplikasi tetap bisa di-build.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.example.smart_school_mobile"
     compileSdk = flutter.compileSdkVersion

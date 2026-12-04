@@ -5,9 +5,18 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_service.dart';
+import '../../../core/services/push_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
+  final PushService _push;
+
+  AuthProvider({PushService? push}) : _push = push ?? PushService.instance;
+
+  /// Push hanya untuk guru & wali (admin tidak menerima notifikasi).
+  void _registerPush(String? role) {
+    if (role == 'teacher' || role == 'parent') unawaited(_push.register());
+  }
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -65,6 +74,7 @@ class AuthProvider extends ChangeNotifier {
       await _apiService.saveUserData(data);
       _userData = data;
       _userRole = role;
+      _registerPush(role);
 
       _setLoading(false);
       return true;
@@ -120,6 +130,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _userRole = role;
+    _registerPush(role);
     notifyListeners();
     return true;
   }
@@ -229,6 +240,8 @@ class AuthProvider extends ChangeNotifier {
   // 5. KELUAR SESI (LOGOUT)
   // ==========================================
   Future<void> logout() async {
+    // Hapus token push selagi token login masih berlaku.
+    await _push.unregister();
     try {
       await _apiService.post(ApiConstants.logout);
     } catch (_) {}

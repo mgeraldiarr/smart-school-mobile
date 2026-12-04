@@ -42,7 +42,7 @@ class FakeApi extends ApiService {
   }
 
   @override
-  Future<Response> delete(String path) async => _ok(path, {'status': 'success'});
+  Future<Response> delete(String path, {dynamic data}) async => _ok(path, {'status': 'success'});
 }
 
 List<List<double>> _samples() => List.generate(3, (_) => List.filled(192, 0.1));

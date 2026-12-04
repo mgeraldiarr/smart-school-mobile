@@ -19,6 +19,7 @@ class ApiConstants {
   static const String changePassword = '/auth/change-password';
   static const String logout = '/auth/logout';
   static const String profilePhoto = '/auth/profile-photo'; // POST multipart / DELETE
+  static const String deviceToken = '/auth/device-token'; // Token push FCM: POST / DELETE
 
   // 2. Modul Guru (Presensi Wajah & Nilai)
   static const String faceScan = '/attendance/face-scan';
