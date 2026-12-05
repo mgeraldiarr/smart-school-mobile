@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'core/constants/app_colors.dart';
 import 'core/services/push_service.dart';
-import 'core/widgets/push_listener.dart';
+import 'core/widgets/realtime_listener.dart';
 import 'features/admin/providers/admin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/splash_screen.dart';
@@ -38,8 +38,8 @@ class SmartSchoolApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Smart School',
-        scaffoldMessengerKey: PushListener.messengerKey,
-        builder: (context, child) => PushListener(child: child ?? const SizedBox.shrink()),
+        scaffoldMessengerKey: RealtimeListener.messengerKey,
+        builder: (context, child) => RealtimeListener(child: child ?? const SizedBox.shrink()),
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,

@@ -5,8 +5,9 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_service.dart';
 import '../models/app_notification.dart';
 
-/// Notifikasi guru/wali dari server. Belum ada push (FCM): daftar diambil saat
-/// layar dibuka, saat ditarik refresh, dan saat dashboard tampil (badge).
+/// Notifikasi guru/wali dari server. Diperbarui otomatis tanpa ditarik:
+/// [sync] dipanggil RealtimeListener saat push FCM masuk dan berkala selama
+/// aplikasi dibuka. Tarik-untuk-refresh tetap tersedia.
 class NotificationProvider extends ChangeNotifier {
   final ApiService _api;
 
@@ -18,6 +19,7 @@ class NotificationProvider extends ChangeNotifier {
   int _unreadCount = 0;
   bool _isLoading = false;
   bool _isLoadingMore = false;
+  bool _isSyncing = false;
   String? _errorMessage;
 
   List<AppNotification> get items => List.unmodifiable(_items);
@@ -104,6 +106,41 @@ class NotificationProvider extends ChangeNotifier {
           : 'Gagal menandai notifikasi. Coba lagi.';
     }
     notifyListeners();
+  }
+
+  /// Cek diam-diam (tanpa spinner) apakah ada notifikasi baru di halaman 1.
+  /// Yang baru disisipkan di atas daftar dan dikembalikan agar pemanggil bisa
+  /// menampilkan pemberitahuan dan memuat ulang layar terkait.
+  /// Pemanggilan pertama hanya menjadi patokan: tidak ada yang dianggap baru.
+  Future<List<AppNotification>> sync() async {
+    if (_isLoading || _isSyncing) return const [];
+    if (!hasLoaded) {
+      await refresh();
+      return const [];
+    }
+    _isSyncing = true;
+    try {
+      final response = await _api.get(ApiConstants.notifications, queryParameters: {'page': 1});
+      final data = response.data['data'] as Map<String, dynamic>;
+      final meta = data['meta'] as Map<String, dynamic>;
+      final latest = [
+        for (final item in data['items'] as List<dynamic>)
+          AppNotification.fromJson(item as Map<String, dynamic>),
+      ];
+      final known = _items.map((n) => n.id).toSet();
+      final fresh = latest.where((n) => !known.contains(n.id)).toList();
+      final unread = (meta['unread_count'] as num).toInt();
+      _lastPage = (meta['last_page'] as num).toInt();
+      if (fresh.isEmpty && unread == _unreadCount) return const [];
+      _items.insertAll(0, fresh);
+      _unreadCount = unread;
+      notifyListeners();
+      return fresh;
+    } catch (_) {
+      return const []; // Dicoba lagi pada sync berikutnya; tidak mengganggu layar.
+    } finally {
+      _isSyncing = false;
+    }
   }
 
   /// Saat keluar akun: notifikasi pengguna sebelumnya tidak boleh terlihat.

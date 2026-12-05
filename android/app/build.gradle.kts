@@ -12,12 +12,16 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "com.example.smart_school_mobile"
-    compileSdk = flutter.compileSdkVersion
+    // 37: diwajibkan flutter_local_notifications 23 & androidx.core 1.19.
+    // Hanya SDK untuk kompilasi; targetSdk/minSdk (perilaku & HP yang didukung) tidak berubah.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Wajib untuk flutter_local_notifications (pop-up notifikasi).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -52,4 +56,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
