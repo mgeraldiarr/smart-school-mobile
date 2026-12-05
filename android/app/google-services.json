@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "707006953924",
+    "project_id": "smart-shcool",
+    "storage_bucket": "smart-shcool.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:707006953924:android:14d2c069dc6c3981c38c91",
+        "android_client_info": {
+          "package_name": "com.example.smart_school_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjuNX8mr8RQdEwV1wMVkYETXjLXR9ltAY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
