@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_service.dart';
 import '../../teacher/models/teacher_schedule.dart';
+import '../../teacher/providers/teacher_provider.dart';
 import '../models/attendance_session.dart';
 import '../providers/attendance_session_controller.dart';
 import 'face_scan_screen.dart';
@@ -19,8 +23,14 @@ class ClassSessionScreen extends StatefulWidget {
 
   /// "YYYY-MM-DD" untuk membuka pertemuan lampau dari Riwayat; null = hari ini.
   final String? date;
+  final ApiService? api;
 
-  const ClassSessionScreen({super.key, required this.schedule, this.date});
+  const ClassSessionScreen({
+    super.key,
+    required this.schedule,
+    this.date,
+    this.api,
+  });
 
   static Route<void> route(TeacherSchedule schedule, {String? date}) => MaterialPageRoute(
     settings: const RouteSettings(name: routeName),
@@ -34,9 +44,14 @@ class ClassSessionScreen extends StatefulWidget {
 enum _Filter { all, notYet, done }
 
 class _ClassSessionScreenState extends State<ClassSessionScreen> {
-  late final _controller = AttendanceSessionController(scheduleId: widget.schedule.id, date: widget.date)..load();
+  late final _controller = AttendanceSessionController(
+    scheduleId: widget.schedule.id,
+    date: widget.date,
+    api: widget.api,
+  )..load();
   String _search = '';
   _Filter _filter = _Filter.all;
+  bool _cancelling = false;
 
   TeacherSchedule get schedule => widget.schedule;
 
@@ -72,6 +87,66 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
       error == null ? 'Presensi $saved siswa tersimpan.' : '$saved dari $total tersimpan. $error',
       color: error == null ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
     );
+  }
+
+  Future<void> _cancelStart() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Batalkan Mulai Mengajar?',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
+        content: Text(
+          'Catatan mulai mengajar pada ${schedule.subjectName} '
+              '(Kelas ${schedule.className}) akan dibatalkan.',
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textMuted,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              'Tidak',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.dangerRed,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancelling = true);
+    final result = await context.read<TeacherProvider>().cancelStartTeaching(schedule.id);
+    if (!mounted) return;
+    setState(() => _cancelling = false);
+
+    if (!result.ok) {
+      _snack(result.message, color: const Color(0xFFC62828));
+      await _controller.load();
+      return;
+    }
+
+    _snack(result.message);
+    Navigator.of(context).pop();
   }
 
   Future<bool> _confirmLeave() async {
@@ -266,11 +341,41 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton.icon(
-          onPressed: session.scanOpen ? _openScanner : null,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          icon: const Icon(Icons.face_retouching_natural),
-          label: Text(session.scanOpen ? 'Scan Wajah Siswa' : 'Scan wajah hanya saat jam pelajaran'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FilledButton.icon(
+              onPressed: session.scanOpen && !_cancelling ? _openScanner : null,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              icon: const Icon(Icons.face_retouching_natural),
+              label: Text(
+                session.scanOpen
+                    ? 'Scan Wajah Siswa'
+                    : 'Scan wajah hanya saat jam pelajaran',
+              ),
+            ),
+            if (session.canCancelStart) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _cancelling ? null : _cancelStart,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  foregroundColor: AppColors.dangerRed,
+                  side: BorderSide(
+                    color: AppColors.dangerRed.withValues(alpha: 0.4),
+                  ),
+                ),
+                icon: _cancelling
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.undo_rounded, size: 18),
+                label: const Text('Batalkan mulai mengajar'),
+              ),
+            ],
+          ],
         ),
       ),
     );

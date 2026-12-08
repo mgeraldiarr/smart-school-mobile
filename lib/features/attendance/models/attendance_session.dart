@@ -105,6 +105,18 @@ class AttendanceSession {
 
   int get notEnrolledCount => students.where((s) => !s.faceEnrolled).length;
 
+  /// Apakah sudah ada minimal satu siswa yang tercatat presensinya di server.
+  bool get hasRecordedStudents =>
+      students.any((s) => s.status != AttendanceStatus.belumAbsen);
+
+  /// Mulai mengajar hanya bisa dibatalkan pada sesi aktif hari ini yang sudah
+  /// dikonfirmasi guru dan belum ada siswa yang tercatat.
+  bool get canCancelStart =>
+      manualOpen &&
+      cancellation == null &&
+      confirmedAt != null &&
+      !hasRecordedStudents;
+
   factory AttendanceSession.fromJson(Map<String, dynamic> json) {
     final schedule = json['schedule'] as Map<String, dynamic>;
     return AttendanceSession(

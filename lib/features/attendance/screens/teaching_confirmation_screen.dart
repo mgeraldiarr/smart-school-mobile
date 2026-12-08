@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import 'class_session_screen.dart';
 import '../../teacher/models/teacher_schedule.dart';
 import '../../teacher/providers/teacher_provider.dart';
 
 // CLASS HALAMAN KONFIRMASI MENGAJAR
-// Menekan tombol mencatat kehadiran guru di server (POST /teacher/attendance/start),
-// lalu membuka Sesi Kelas (pusat presensi siswa).
+// Menekan tombol meminta konfirmasi lewat dialog terlebih dahulu, lalu mencatat
+// kehadiran guru di server (POST /teacher/attendance/start) dan membuka Sesi Kelas.
 class TeachingConfirmationScreen extends StatefulWidget {
   final TeacherSchedule schedule;
+  final DateTime? now;
 
-  const TeachingConfirmationScreen({super.key, required this.schedule});
+  const TeachingConfirmationScreen({
+    super.key,
+    required this.schedule,
+    this.now,
+  });
 
   @override
   State<TeachingConfirmationScreen> createState() => _TeachingConfirmationScreenState();
@@ -24,9 +30,62 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
 
   TeacherSchedule get schedule => widget.schedule;
 
+  Future<bool> _confirmStartDialog() async {
+    final message = schedule.presence == TeacherPresence.unavailable
+        ? 'Anda sebelumnya melapor berhalangan. Kehadiran Anda pada '
+            '${schedule.subjectName} (Kelas ${schedule.className}) akan dicatat hadir sekarang.'
+        : 'Kehadiran mengajar Anda pada ${schedule.subjectName} '
+            '(Kelas ${schedule.className}) akan dicatat sekarang.';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Mulai Mengajar?',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textMuted,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brandBlue,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Ya, Mulai'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   Future<void> _confirm() async {
     // Sudah dikonfirmasi sebelumnya: langsung ke presensi siswa.
     if (schedule.isStarted) return _openSession();
+
+    if (!await _confirmStartDialog() || !mounted) return;
 
     setState(() {
       _saving = true;
@@ -101,7 +160,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
   // FUNGSI UNTUK MEMBANGUN HALAMAN
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = widget.now ?? DateTime.now();
     final today = DateFormat(
       'EEEE, d MMMM yyyy',
       'id_ID',

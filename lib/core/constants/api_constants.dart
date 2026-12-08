@@ -27,6 +27,7 @@ class ApiConstants {
   static const String manualAttendance = '/teacher/attendance/manual';
   static const String attendanceHistory = '/teacher/attendance/history';
   static const String teacherAttendanceStart = '/teacher/attendance/start';
+  static const String teacherAttendanceCancelStart = '/teacher/attendance/cancel-start';
   static const String teacherAttendanceUnavailable = '/teacher/attendance/unavailable';
   static const String faceEmbeddings = '/teacher/attendance/face-embeddings';
   static const String teacherSchedules = '/teacher/schedules';
