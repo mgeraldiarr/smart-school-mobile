@@ -173,6 +173,28 @@ void main() {
       expect(api.posts.single.$1, '/teacher/attendance/unavailable');
       expect(api.posts.single.$2, {'schedule_id': 12, 'date': '2026-11-23', 'reason': 'Sakit', 'note': 'Demam'});
     });
+
+    test('batalkan mulai mengajar memanggil cancel-start lalu memuat ulang jadwal', () async {
+      final api = FakeApi();
+      final result = await TeacherProvider(api: api).cancelStartTeaching(
+        12,
+        now: DateTime(2026, 11, 23, 7, 5),
+      );
+
+      expect(result.ok, isTrue);
+      expect(api.posts.single.$1, '/teacher/attendance/cancel-start');
+      expect(api.posts.single.$2, {'schedule_id': 12});
+      expect(api.gets.single, {'date': '2026-11-23'});
+    });
+
+    test('batalkan mulai mengajar yang ditolak server (422) meneruskan pesan error', () async {
+      final api = FakeApi()
+        ..postError = error(422, 'Mulai mengajar tidak bisa dibatalkan karena sudah ada siswa yang tercatat.');
+      final result = await TeacherProvider(api: api).cancelStartTeaching(12);
+
+      expect(result.ok, isFalse);
+      expect(result.message, contains('sudah ada siswa yang tercatat'));
+    });
   });
 }
 

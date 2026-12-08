@@ -137,4 +137,41 @@ void classSessionTests() {
     expect(s.scanOpen, isTrue);
     expect(s.manualOpen, isTrue);
   });
+
+  test('canCancelStart hanya true bila sudah dikonfirmasi, sesi aktif, dan belum ada siswa tercatat', () {
+    Map<String, dynamic> buildSession({
+      String? confirmedAt = '06:55:00',
+      bool manualOpen = true,
+      Map<String, dynamic>? exception,
+      String firstStudentStatus = 'Belum_Absen',
+    }) => {
+      'schedule': {
+        'id': 12,
+        'class_name': '8-A',
+        'subject': 'Matematika',
+        'time': '07:00:00 - 08:30:00',
+        'date': '2026-11-28',
+        'scan_open': true,
+        'manual_open': manualOpen,
+        'confirmed_at': confirmedAt,
+        'exception': exception,
+      },
+      'students': [
+        {'student_id': 21, 'nis': '1', 'name': 'Ahmad', 'status': firstStudentStatus},
+        {'student_id': 22, 'nis': '2', 'name': 'Budi', 'status': 'Belum_Absen'},
+      ],
+    };
+
+    expect(AttendanceSession.fromJson(buildSession()).canCancelStart, isTrue);
+    expect(AttendanceSession.fromJson(buildSession(confirmedAt: null)).canCancelStart, isFalse);
+    expect(AttendanceSession.fromJson(buildSession(firstStudentStatus: 'Hadir')).canCancelStart, isFalse);
+    expect(AttendanceSession.fromJson(buildSession(firstStudentStatus: 'Izin')).canCancelStart, isFalse);
+    expect(AttendanceSession.fromJson(buildSession(manualOpen: false)).canCancelStart, isFalse);
+    expect(
+      AttendanceSession.fromJson(
+        buildSession(exception: {'type': 'jam_kosong', 'note': 'Rapat'}),
+      ).canCancelStart,
+      isFalse,
+    );
+  });
 }

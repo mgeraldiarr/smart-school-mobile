@@ -99,6 +99,29 @@ class TeacherProvider extends ChangeNotifier {
     }
   }
 
+  /// POST /teacher/attendance/cancel-start. Hanya berhasil selama belum ada
+  /// siswa yang tercatat presensinya pada sesi hari ini.
+  Future<TeacherActionResult> cancelStartTeaching(int scheduleId, {DateTime? now}) async {
+    try {
+      final response = await _apiService.post(
+        ApiConstants.teacherAttendanceCancelStart,
+        data: {'schedule_id': scheduleId},
+      );
+      await loadTodaySchedules(now: now);
+      return TeacherActionResult(
+        true,
+        _message(response.data) ?? 'Konfirmasi mulai mengajar dibatalkan.',
+      );
+    } on DioException catch (e) {
+      return TeacherActionResult(
+        false,
+        _message(e.response?.data) ?? 'Gagal membatalkan mulai mengajar. Periksa koneksi ke server.',
+      );
+    } catch (_) {
+      return const TeacherActionResult(false, 'Terjadi kesalahan saat membatalkan mulai mengajar.');
+    }
+  }
+
   /// POST /teacher/attendance/unavailable untuk jadwal hari ini.
   Future<TeacherActionResult> reportUnavailable(
     TeacherSchedule schedule, {
