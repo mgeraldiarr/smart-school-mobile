@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_school_mobile/features/auth/screens/splash_screen.dart';
+import 'package:smart_school_mobile/features/auth/start_destination.dart';
 
 void main() {
   test('belum login selalu ke halaman login', () {
@@ -21,6 +21,19 @@ void main() {
     expect(
       startDestinationFor(isLoggedIn: true, role: 'admin'),
       StartDestination.adminHome,
+    );
+  });
+
+  test('sandi awal belum diganti: semua peran ke layar ganti sandi dulu', () {
+    for (final role in ['teacher', 'parent', 'admin']) {
+      expect(
+        startDestinationFor(isLoggedIn: true, role: role, mustChangePassword: true),
+        StartDestination.changePassword,
+      );
+    }
+    expect(
+      startDestinationFor(isLoggedIn: false, role: 'parent', mustChangePassword: true),
+      StartDestination.login,
     );
   });
 

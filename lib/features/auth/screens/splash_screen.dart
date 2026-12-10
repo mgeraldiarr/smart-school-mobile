@@ -3,27 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../admin/screens/admin_home_screen.dart';
-import '../../parent/screens/parent_home_screen.dart';
-import '../../teacher/screens/teacher_home_screen.dart';
 import '../providers/auth_provider.dart';
-import 'login_screen.dart';
-
-/// Tujuan setelah splash, dipisah dari UI supaya mudah dites.
-enum StartDestination { login, teacherHome, parentHome, adminHome }
-
-StartDestination startDestinationFor({
-  required bool isLoggedIn,
-  required String? role,
-}) {
-  if (!isLoggedIn) return StartDestination.login;
-  return switch (role) {
-    'teacher' => StartDestination.teacherHome,
-    'parent' => StartDestination.parentHome,
-    'admin' => StartDestination.adminHome,
-    _ => StartDestination.login, // Peran tak dikenal: minta login ulang.
-  };
-}
+import '../start_destination.dart';
 
 /// Layar pembuka: logo muncul perlahan sambil memeriksa sesi login tersimpan.
 /// Pengguna yang belum pernah Keluar langsung masuk ke beranda.
@@ -68,22 +49,13 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _start() async {
     final auth = context.read<AuthProvider>();
     // Animasi & pengecekan sesi berjalan bersamaan, bukan bergantian.
-    final results = await Future.wait([
+    await Future.wait([
       auth.tryAutoLogin(),
-      Future<void>.delayed(_minimumDisplay).then((_) => true),
+      Future<void>.delayed(_minimumDisplay),
     ]);
     if (!mounted) return;
 
-    final destination = startDestinationFor(
-      isLoggedIn: results.first,
-      role: auth.userRole,
-    );
-    final Widget next = switch (destination) {
-      StartDestination.teacherHome => const TeacherHomeScreen(),
-      StartDestination.parentHome => const ParentHomeScreen(),
-      StartDestination.adminHome => const AdminHomeScreen(),
-      StartDestination.login => const LoginScreen(),
-    };
+    final next = screenFor(startDestinationOf(auth));
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
