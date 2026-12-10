@@ -26,8 +26,11 @@ class LessonCancellation {
 
   bool get isHoliday => type == 'libur';
 
+  /// "Libur" / "Jam kosong".
+  String get typeLabel => isHoliday ? 'Libur' : 'Jam kosong';
+
   /// "Libur: Libur semester" / "Jam kosong: Rapat guru".
-  String get label => '${isHoliday ? 'Libur' : 'Jam kosong'}: $note';
+  String get label => '$typeLabel: $note';
 
   /// Field `exception` dari server; null bila pelajaran tetap berjalan.
   static LessonCancellation? fromJson(dynamic json) => json is Map
@@ -88,7 +91,7 @@ class TeacherSchedule {
   final TeacherPresence presence;
   final String? confirmedAt; // "07:28:40"
   final AttendanceSummary? summary;
-  final LessonCancellation? cancellation;
+  final LessonCancellation? cancellation; // Juga terisi untuk jadwal mingguan (?week=).
 
   const TeacherSchedule({
     required this.id,

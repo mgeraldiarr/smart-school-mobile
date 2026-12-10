@@ -178,14 +178,18 @@ class TeacherProvider extends ChangeNotifier {
   bool get isLoadingWeek => _isLoadingWeek;
   String? get weekErrorMessage => _weekErrorMessage;
 
-  /// Semua jadwal guru (tanpa filter hari), diatur admin di web.
-  Future<void> loadWeekSchedules() async {
+  /// Semua jadwal guru, diatur admin di web, beserta libur/jam kosong pada
+  /// minggu yang ditampilkan ([weekDates]).
+  Future<void> loadWeekSchedules({DateTime? now}) async {
     _isLoadingWeek = true;
     _weekErrorMessage = null;
     notifyListeners();
 
     try {
-      final response = await _apiService.get(ApiConstants.teacherSchedules);
+      final response = await _apiService.get(
+        ApiConstants.teacherSchedules,
+        queryParameters: {'week': _isoDate(weekDates(now ?? DateTime.now()).first)},
+      );
       final data = response.data['data'] as List<dynamic>;
       _weekSchedules = groupByDay(
         data.map((e) => TeacherSchedule.fromJson(e as Map<String, dynamic>)),
@@ -220,6 +224,16 @@ class TeacherProvider extends ChangeNotifier {
   /// Indeks [schoolDays] untuk tanggal ini; Minggu ditampilkan sebagai Senin.
   static int schoolDayIndex(DateTime date) =>
       date.weekday == DateTime.sunday ? 0 : date.weekday - 1;
+
+  /// Tanggal Senin..Sabtu yang ditampilkan di tab Jadwal. Pada hari Minggu
+  /// yang ditampilkan adalah minggu berikutnya.
+  static List<DateTime> weekDates(DateTime now) {
+    final toMonday = now.weekday == DateTime.sunday ? 1 : 1 - now.weekday;
+    return List.generate(
+      schoolDays.length,
+      (i) => DateTime(now.year, now.month, now.day + toMonday + i),
+    );
+  }
 
   // ==========================================
   // RINGKASAN PROFIL (WALI KELAS, KELAS DIAMPU, JAM/MINGGU)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../attendance/screens/attendance_history_screen.dart';
 import '../models/teacher_schedule.dart';
 import '../providers/teacher_provider.dart';
@@ -42,20 +43,11 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
 
   Future<void> _refresh() => context.read<TeacherProvider>().loadWeekSchedules();
 
-  /// Tanggal tiap hari pada minggu ini (Senin..Sabtu).
-  List<DateTime> _weekDates(DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(
-      Duration(days: TeacherProvider.schoolDayIndex(now) + (now.weekday == DateTime.sunday ? -1 : 0)),
-    );
-    return List.generate(6, (i) => monday.add(Duration(days: i)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final teacher = context.watch<TeacherProvider>();
     final now = DateTime.now();
-    final dates = _weekDates(now);
+    final dates = TeacherProvider.weekDates(now);
     final todayIndex = now.weekday == DateTime.sunday ? -1 : now.weekday - 1;
     final day = TeacherProvider.schoolDays[_selectedDayIndex];
     final lessons = teacher.weekSchedules[day] ?? const <TeacherSchedule>[];
@@ -120,8 +112,10 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
               itemCount: _shortDays.length,
               itemBuilder: (context, index) {
                 final isSelected = index == _selectedDayIndex;
-                final hasLessons =
-                    (teacher.weekSchedules[TeacherProvider.schoolDays[index]] ?? const []).isNotEmpty;
+                final dayLessons =
+                    teacher.weekSchedules[TeacherProvider.schoolDays[index]] ?? const <TeacherSchedule>[];
+                final hasLessons = dayLessons.isNotEmpty;
+                final allCancelled = hasLessons && dayLessons.every((l) => l.isCancelled);
 
                 return GestureDetector(
                   onTap: () => setState(() => _selectedDayIndex = index),
@@ -169,15 +163,17 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                           ),
                         ),
                         const SizedBox(height: 4),
-                        // Titik kecil = ada jadwal di hari itu.
+                        // Titik kecil = ada jadwal di hari itu; oranye = semuanya ditiadakan.
                         Container(
                           width: 5,
                           height: 5,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: hasLessons
-                                ? (isSelected ? Colors.white : const Color(0xFF1976D2))
-                                : Colors.transparent,
+                            color: !hasLessons
+                                ? Colors.transparent
+                                : allCancelled
+                                    ? AppColors.warningOrange
+                                    : (isSelected ? Colors.white : const Color(0xFF1976D2)),
                           ),
                         ),
                       ],
@@ -264,7 +260,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                     decoration: const BoxDecoration(color: Color(0xFF1976D2), shape: BoxShape.circle),
                   ),
                   if (index < lessons.length - 1)
-                    Container(width: 2, height: 75, color: Colors.blue.shade100),
+                    Container(width: 2, height: lesson.isCancelled ? 92 : 75, color: Colors.blue.shade100),
                 ],
               ),
               const SizedBox(width: 12),
@@ -290,10 +286,24 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                           children: [
                             Text(
                               lesson.subjectName,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E293B)),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: lesson.isCancelled ? AppColors.textMuted : const Color(0xFF1E293B),
+                                decoration: lesson.isCancelled ? TextDecoration.lineThrough : null,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text('Kelas ${lesson.className}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                            if (lesson.cancellation case final c?) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                c.note,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -319,8 +329,9 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
     );
   }
 
-  /// Label berdasarkan jam sekarang (hanya untuk hari ini).
+  /// Libur/jam kosong didahulukan; selain itu berdasarkan jam sekarang (hanya untuk hari ini).
   ({String label, Color color}) _statusOf(TeacherSchedule lesson, {required bool isToday, required DateTime now}) {
+    if (lesson.cancellation case final c?) return (label: c.typeLabel, color: const Color(0xFFB45309));
     if (!isToday) return (label: 'Terjadwal', color: const Color(0xFF1565C0));
     return switch (lesson.statusAt(now)) {
       ScheduleStatus.upcoming => (label: 'Akan datang', color: const Color(0xFF1565C0)),
