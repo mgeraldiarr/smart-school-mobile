@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../constants/app_colors.dart';
+
 /// Pop-up notifikasi sistem (heads-up) saat aplikasi sedang dibuka.
 ///
 /// Saat aplikasi tertutup/di latar belakang, pop-up ditampilkan Android dari
@@ -23,7 +25,7 @@ class LocalNotificationService {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
         onDidReceiveNotificationResponse: (response) => onTap?.call(response.payload),
       );
       _ready = true;
@@ -53,6 +55,7 @@ class LocalNotificationService {
           _channelName,
           importance: Importance.high,
           priority: Priority.high,
+          color: AppColors.brandBlue,
           styleInformation: BigTextStyleInformation(''),
         ),
       ),
