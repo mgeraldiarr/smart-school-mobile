@@ -309,6 +309,7 @@ class ChildWeekSchedule {
               teacher: _str(s['teacher_name']),
               start: _clock(_str(s['start_time'], '')),
               end: _clock(_str(s['end_time'], '')),
+              cancellation: LessonCancellation.fromJson(s['exception']),
             ),
         ],
     },

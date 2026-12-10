@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_service.dart';
+import '../../teacher/providers/teacher_provider.dart' show TeacherProvider;
 import '../models/child_data.dart';
 
 /// Semua data anak untuk wali murid (status hari ini, nilai, rekap presensi,
@@ -59,9 +60,14 @@ class ParentProvider extends ChangeNotifier {
     });
   }
 
-  Future<void> loadSchedule() => _load('schedule', () async {
+  /// Jadwal mingguan beserta libur/jam kosong pada minggu yang ditampilkan.
+  Future<void> loadSchedule({DateTime? now}) => _load('schedule', () async {
     final child = _studentId;
-    final r = await _api.get(ApiConstants.parentSchedules, queryParameters: _child());
+    final monday = TeacherProvider.weekDates(now ?? DateTime.now()).first;
+    final r = await _api.get(
+      ApiConstants.parentSchedules,
+      queryParameters: {..._child(), 'week': DateFormat('yyyy-MM-dd').format(monday)},
+    );
     if (child != _studentId) return;
     schedule = ChildWeekSchedule.fromJson(r.data['data'] as Map<String, dynamic>);
   });
