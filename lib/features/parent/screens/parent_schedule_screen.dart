@@ -15,7 +15,7 @@ class ParentScheduleScreen extends StatefulWidget {
   State<ParentScheduleScreen> createState() => _ParentScheduleScreenState();
 }
 
-class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
+class _ParentScheduleScreenState extends State<ParentScheduleScreen> with WidgetsBindingObserver {
   static const _shortDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   static const _colors = [
     AppColors.brandBlue,
@@ -30,7 +30,29 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => context.read<ParentProvider>().loadSchedule());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Aplikasi bisa dibuka lagi di minggu yang berbeda: libur harus sesuai tanggal yang tampil.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) context.read<ParentProvider>().loadSchedule();
+  }
+
+  /// Teks kecil di bawah tanggal: "3 mapel", atau "Libur"/"Kosong" bila semua ditiadakan.
+  static ({String text, bool cancelled}) _dayNote(List<ChildLesson> lessons) {
+    if (lessons.isEmpty || !lessons.every((l) => l.isCancelled)) {
+      return (text: '${lessons.length} mapel', cancelled: false);
+    }
+    final holiday = lessons.any((l) => l.cancellation!.isHoliday);
+    return (text: holiday ? 'Libur' : 'Kosong', cancelled: true);
   }
 
   @override
@@ -38,6 +60,7 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
     final parent = context.watch<ParentProvider>();
     final schedule = parent.schedule;
     final now = DateTime.now();
+    final dates = TeacherProvider.weekDates(now);
     final todayIndex = now.weekday == DateTime.sunday ? -1 : now.weekday - 1;
     final lessons = schedule?.lessonsOn(TeacherProvider.schoolDays[_selectedDay]) ?? const <ChildLesson>[];
 
@@ -70,14 +93,14 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 64,
+            height: 80,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: _shortDays.length,
               itemBuilder: (context, i) {
                 final selected = i == _selectedDay;
-                final count = schedule?.lessonsOn(TeacherProvider.schoolDays[i]).length ?? 0;
+                final note = _dayNote(schedule?.lessonsOn(TeacherProvider.schoolDays[i]) ?? const []);
                 return GestureDetector(
                   onTap: () => setState(() => _selectedDay = i),
                   child: Container(
@@ -95,9 +118,17 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
                       children: [
                         Text(_shortDays[i],
                             style: GoogleFonts.poppins(
-                                fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.textDark)),
-                        Text('$count mapel',
-                            style: GoogleFonts.poppins(fontSize: 9.5, color: selected ? Colors.white70 : AppColors.textMuted)),
+                                fontSize: 11.5, fontWeight: FontWeight.w600, color: selected ? Colors.white70 : AppColors.textMuted)),
+                        Text('${dates[i].day}',
+                            style: GoogleFonts.poppins(
+                                fontSize: 15, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.textDark)),
+                        Text(note.text,
+                            style: GoogleFonts.poppins(
+                                fontSize: 9.5,
+                                fontWeight: note.cancelled ? FontWeight.w700 : FontWeight.w400,
+                                color: selected
+                                    ? Colors.white
+                                    : (note.cancelled ? AppColors.warningText : AppColors.textMuted))),
                       ],
                     ),
                   ),
@@ -140,15 +171,32 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
     ),
     child: Row(
       children: [
-        Container(width: 4, height: 44, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))),
+        Container(width: 4, height: 44, decoration: BoxDecoration(color: lesson.isCancelled ? AppColors.warningOrange : color, borderRadius: BorderRadius.circular(4))),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(lesson.subject, style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w700)),
+              Text(
+                lesson.subject,
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: lesson.isCancelled ? AppColors.textMuted : AppColors.textDark,
+                  decoration: lesson.isCancelled ? TextDecoration.lineThrough : null,
+                ),
+              ),
               const SizedBox(height: 2),
               Text(lesson.teacher, style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
+              if (lesson.cancellation case final c?) ...[
+                const SizedBox(height: 4),
+                Text(
+                  c.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.warningText),
+                ),
+              ],
             ],
           ),
         ),
