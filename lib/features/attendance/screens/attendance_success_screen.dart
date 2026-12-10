@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'class_session_screen.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../teacher/models/teacher_schedule.dart';
 
 // CLASS HALAMAN ABSENSI BERHASIL
@@ -25,7 +26,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FBFF),
+      backgroundColor: AppColors.pageBackground,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -73,7 +74,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF1D2939),
+                  color: AppColors.textDark,
                 ),
               ),
 
@@ -87,7 +88,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   height: 1.65,
-                  color: Color(0xFF71829D),
+                  color: AppColors.textMuted,
                 ),
               ),
 
@@ -101,7 +102,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE7F1FF),
+                    color: AppColors.brandTint,
                     borderRadius: BorderRadius.circular(30),
                   ),
                   child: Row(
@@ -109,14 +110,14 @@ class AttendanceSuccessScreen extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.access_time_rounded,
-                        color: Color(0xFF1971D0),
+                        color: AppColors.brandBlue,
                         size: 17,
                       ),
                       const SizedBox(width: 9),
                       Text(
                         '$checkInTime WIB',
                         style: const TextStyle(
-                          color: Color(0xFF1971D0),
+                          color: AppColors.brandBlue,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                         ),
@@ -135,7 +136,7 @@ class AttendanceSuccessScreen extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1971D0),
+                    backgroundColor: AppColors.brandBlue,
                     foregroundColor: Colors.white,
                     elevation: 7,
                     shadowColor: const Color(0x351971D0),
@@ -174,8 +175,8 @@ class AttendanceSuccessScreen extends StatelessWidget {
                   ),
                   style: OutlinedButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0869D5),
-                    side: const BorderSide(color: Color(0xFFB5D1F8)),
+                    foregroundColor: AppColors.brandBlue,
+                    side: const BorderSide(color: AppColors.brandBorder),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),

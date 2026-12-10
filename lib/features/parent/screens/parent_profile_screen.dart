@@ -15,11 +15,11 @@ import '../../notifications/providers/notification_provider.dart';
 import '../models/parent_profile.dart';
 import '../providers/parent_provider.dart';
 
-const _headerGradient = [Color(0xFF1560C4), Color(0xFF2A86E0)];
-const _cardBorder = Color(0xFFDCE7F5);
-const _tintBlue = Color(0xFFEAF3FE);
-const _dividerColor = Color(0xFFE9EFF6);
-const _logoutRed = Color(0xFFDC2626);
+const _headerGradient = [AppColors.gradientStart, AppColors.gradientEnd];
+const _cardBorder = AppColors.border;
+const _tintBlue = AppColors.brandTint;
+const _dividerColor = AppColors.border;
+const _logoutRed = AppColors.dangerText;
 
 /// Tab Profil wali murid: identitas, anak terhubung, dan pengaturan akun.
 class ParentProfileScreen extends StatefulWidget {
@@ -454,7 +454,7 @@ class _ActionTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: isDestructive ? const Color(0xFFFDECEC) : _tintBlue,
+                color: isDestructive ? AppColors.dangerTint : _tintBlue,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: color, size: 20),
@@ -472,7 +472,7 @@ class _ActionTile extends StatelessWidget {
             ),
             const Icon(
               Icons.chevron_right_rounded,
-              color: Color(0xFF94A3B8),
+              color: AppColors.textFaint,
               size: 22,
             ),
           ],

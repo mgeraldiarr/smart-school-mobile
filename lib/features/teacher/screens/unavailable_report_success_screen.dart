@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+
 class UnavailableReportSuccessScreen extends StatelessWidget {
   final String subjectName;
   final String className;
@@ -13,7 +15,7 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FBFF),
+      backgroundColor: AppColors.pageBackground,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -28,13 +30,13 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFDCE6F2)),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Container(
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
-                      colors: [Color(0xFF55A5F0), Color(0xFF1971D0)],
+                      colors: [AppColors.brandBlueBright, AppColors.brandBlue],
                     ),
                   ),
                   child: const Icon(
@@ -54,7 +56,7 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF1D2939),
+                  color: AppColors.textDark,
                 ),
               ),
 
@@ -68,7 +70,7 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.6,
-                  color: Color(0xFF71829D),
+                  color: AppColors.textMuted,
                 ),
               ),
 
@@ -81,13 +83,13 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: const Color(0xFFDCE6F2)),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
                   children: [
                     const Icon(
                       Icons.menu_book_outlined,
-                      color: Color(0xFF243248),
+                      color: AppColors.textDark,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -95,7 +97,7 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                         '$subjectName • Kelas $className',
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF243248),
+                          color: AppColors.textDark,
                         ),
                       ),
                     ),
@@ -103,7 +105,7 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                       'Berhalangan',
                       style: TextStyle(
                         fontSize: 10,
-                        color: Color(0xFFB85A00),
+                        color: AppColors.warningText,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -119,7 +121,7 @@ class UnavailableReportSuccessScreen extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1971D0),
+                    backgroundColor: AppColors.brandBlue,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),

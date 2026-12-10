@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../teacher/models/teacher_schedule.dart';
 import '../../teacher/providers/teacher_provider.dart';
 import '../models/attendance_meeting.dart';
@@ -65,7 +66,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       appBar: AppBar(
         title: const Text('Riwayat Presensi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       ),
@@ -124,12 +125,12 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Column(
             children: [
-              Icon(error != null ? Icons.cloud_off_outlined : Icons.history, size: 44, color: Colors.grey.shade400),
+              Icon(error != null ? Icons.cloud_off_outlined : Icons.history, size: 44, color: AppColors.textFaint),
               const SizedBox(height: 12),
               Text(
                 error ?? 'Belum ada pertemuan yang tercatat.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade600),
+                style: TextStyle(color: AppColors.textMuted),
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
@@ -149,7 +150,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
         widgets.add(Padding(
           padding: EdgeInsets.only(top: group == null ? 0 : 10, bottom: 8),
           child: Text(label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
         ));
         group = label;
       }
@@ -184,7 +185,7 @@ class _MeetingCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -203,22 +204,22 @@ class _MeetingCard extends StatelessWidget {
                     Text(
                       '${meeting.startTime.replaceAll(':', '.')} - ${meeting.endTime.replaceAll(':', '.')}'
                       ' • ${meeting.summaryText}',
-                      style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                     ),
                     if (note != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(note,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFB45309))),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.warningText)),
                       ),
                   ],
                 ),
               ),
               Text(
                 '${meeting.summary.hadir}/${meeting.summary.total}',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF2E7D32)),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.successText),
               ),
-              Icon(meeting.canOpen ? Icons.chevron_right : Icons.lock_outline, color: Colors.grey.shade400),
+              Icon(meeting.canOpen ? Icons.chevron_right : Icons.lock_outline, color: AppColors.textFaint),
             ],
           ),
         ),

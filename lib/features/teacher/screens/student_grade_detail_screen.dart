@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../models/student_grade.dart';
 import '../providers/grade_provider.dart';
 import 'input_grade_screen.dart';
@@ -33,7 +34,7 @@ class StudentGradeDetailScreen extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
+            child: const Text('Hapus', style: TextStyle(color: AppColors.dangerText)),
           ),
         ],
       ),
@@ -61,7 +62,7 @@ class StudentGradeDetailScreen extends StatelessWidget {
     final finalAverage = row.finalAverage;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       appBar: AppBar(
         title: Text(row.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       ),
@@ -81,12 +82,12 @@ class StudentGradeDetailScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('NIS ${row.nis} · ${assignment.label}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text('NIS ${row.nis} · ${assignment.label}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -100,7 +101,7 @@ class StudentGradeDetailScreen extends StatelessWidget {
                     Text(
                       'Predikat ${GradePredicate.fromAverage(finalAverage).letter} · '
                       '${GradePredicate.fromAverage(finalAverage).description}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF1976D2), fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontSize: 12, color: AppColors.brandBlue, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ],
@@ -113,7 +114,7 @@ class StudentGradeDetailScreen extends StatelessWidget {
                 child: Text(
                   'Belum ada nilai. Tekan "Tambah nilai" untuk mengisi.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               )
             else
@@ -123,15 +124,15 @@ class StudentGradeDetailScreen extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.grey.shade200),
+                    side: BorderSide(color: AppColors.border),
                   ),
                   child: ListTile(
                     onTap: () => _openForm(context, row, entry: entry),
                     leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFE3F2FD),
+                      backgroundColor: AppColors.brandTint,
                       child: Text(
                         entry.type.label,
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1976D2)),
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.brandBlue),
                       ),
                     ),
                     title: Text(entry.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
@@ -146,11 +147,11 @@ class StudentGradeDetailScreen extends StatelessWidget {
                       children: [
                         Text(
                           formatScore(entry.score),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1976D2)),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.brandBlue),
                         ),
                         IconButton(
                           tooltip: 'Hapus',
-                          icon: const Icon(Icons.delete_outline, color: Color(0xFFDC2626)),
+                          icon: const Icon(Icons.delete_outline, color: AppColors.dangerText),
                           onPressed: grades.isSaving ? null : () => _delete(context, entry),
                         ),
                       ],
@@ -175,14 +176,14 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
         const SizedBox(height: 2),
         Text(
           value == null ? '-' : formatScore(value!),
           style: TextStyle(
             fontSize: bold ? 18 : 16,
             fontWeight: FontWeight.bold,
-            color: bold ? const Color(0xFF2E7D32) : const Color(0xFF1E293B),
+            color: bold ? AppColors.successText : AppColors.textDark,
           ),
         ),
       ],

@@ -77,7 +77,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> with NotificationTa
                   : SystemUiOverlayStyle.dark)
               .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F8FD),
+        backgroundColor: AppColors.pageBackground,
         body: IndexedStack(
           index: _currentIndex,
           children: [

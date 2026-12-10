@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../teacher/models/teacher_schedule.dart' show LessonCancellation;
 
 /// Status presensi siswa, sama dengan enum resmi backend (kontrak API §1).
 /// `Belum_Absen` hanya muncul di respons dan tidak pernah dikirim.
 enum AttendanceStatus {
-  hadir('Hadir', 'Hadir', Color(0xFF2E7D32)),
-  sakit('Sakit', 'Sakit', Color(0xFF7B1FA2)),
-  izin('Izin', 'Izin', Color(0xFFE65100)),
-  alpa('Alpa', 'Alpa', Color(0xFFC62828)),
-  belumAbsen('Belum_Absen', 'Belum Absen', Color(0xFF64748B));
+  hadir('Hadir', 'Hadir', AppColors.successText),
+  sakit('Sakit', 'Sakit', AppColors.sickPurple),
+  izin('Izin', 'Izin', AppColors.permitOrange),
+  alpa('Alpa', 'Alpa', AppColors.dangerText),
+  belumAbsen('Belum_Absen', 'Belum Absen', AppColors.textMuted);
 
   final String apiValue;
   final String label;

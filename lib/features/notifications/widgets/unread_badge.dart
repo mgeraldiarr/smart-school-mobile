@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../providers/notification_provider.dart';
 
 /// Angka notifikasi belum dibaca di pojok ikon lonceng.
@@ -28,7 +29,7 @@ class UnreadBadge extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFE53935),
+                color: AppColors.dangerRed,
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(color: Colors.white, width: 1.5),
               ),

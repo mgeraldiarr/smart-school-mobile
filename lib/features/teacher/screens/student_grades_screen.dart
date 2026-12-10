@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../models/student_grade.dart';
 import '../providers/grade_provider.dart';
 import 'student_grade_detail_screen.dart';
@@ -31,7 +32,7 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
     final grades = context.watch<GradeProvider>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -39,7 +40,7 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
             width: double.infinity,
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: const SafeArea(
               bottom: false,
@@ -50,12 +51,12 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
                   children: [
                     Text(
                       'Nilai Siswa',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textDark),
                     ),
                     SizedBox(height: 4),
                     Text(
                       'Nilai Tugas, UTS, dan UAS per kelas yang Anda ajar',
-                      style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -116,11 +117,11 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
         children: [
           const Text(
             'Daftar Nilai',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E293B)),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textDark),
           ),
           Text(
             '${grades.rows.length} siswa',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF1976D2), fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 12, color: AppColors.brandBlue, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -137,14 +138,14 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             children: [
               const _HeaderRow(),
-              Divider(height: 1, color: Colors.grey.shade200),
+              Divider(height: 1, color: AppColors.border),
               for (final (i, row) in grades.rows.indexed) ...[
-                if (i > 0) Divider(height: 1, color: Colors.grey.shade200),
+                if (i > 0) Divider(height: 1, color: AppColors.border),
                 _StudentRow(number: i + 1, row: row, onTap: () => _openStudent(row)),
               ],
             ],
@@ -158,9 +159,9 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 12),
       child: Column(
         children: [
-          Icon(icon, size: 48, color: Colors.grey.shade400),
+          Icon(icon, size: 48, color: AppColors.textFaint),
           const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
           if (onRetry != null) ...[
             const SizedBox(height: 16),
             FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
@@ -171,7 +172,7 @@ class _StudentGradesScreenState extends State<StudentGradesScreen> {
   }
 }
 
-const _headerStyle = TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600);
+const _headerStyle = TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600);
 
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow();
@@ -204,7 +205,7 @@ class _StudentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const scoreStyle = TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontSize: 13);
+    const scoreStyle = TextStyle(fontWeight: FontWeight.bold, color: AppColors.brandBlue, fontSize: 13);
     final finalAverage = row.finalAverage;
 
     return InkWell(
@@ -220,13 +221,13 @@ class _StudentRow extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2FD),
+                      color: AppColors.brandTint,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       '$number',
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontSize: 12),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.brandBlue, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -234,7 +235,7 @@ class _StudentRow extends StatelessWidget {
                     child: Text(
                       row.name,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textDark),
                     ),
                   ),
                 ],
@@ -250,10 +251,10 @@ class _StudentRow extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: scoreStyle.copyWith(
                   color: finalAverage == null
-                      ? Colors.grey
+                      ? AppColors.textMuted
                       : finalAverage < GradePredicate.b.minAverage
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF2E7D32),
+                          ? AppColors.dangerText
+                          : AppColors.successText,
                 ),
               ),
             ),

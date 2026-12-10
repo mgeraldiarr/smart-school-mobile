@@ -112,7 +112,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       body: Column(
         children: [
           _buildTopHeader(context),
@@ -138,7 +138,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF334155),
+                    color: AppColors.textDark,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -167,7 +167,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
           child: Row(
             children: [
               Material(
-                color: const Color(0xFFEAF3FE),
+                color: AppColors.brandTint,
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: () => Navigator.of(context).pop(),
@@ -222,7 +222,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2377D2), Color(0xFF1761B8)],
+          colors: [AppColors.gradientEnd, AppColors.gradientStart],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
@@ -327,11 +327,11 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
     final isSelected = _selectedReason == reason;
 
     return Material(
-      color: isSelected ? const Color(0xFFEAF3FE) : AppColors.surface,
+      color: isSelected ? AppColors.brandTint : AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: isSelected ? const Color(0xFF6EAEEB) : AppColors.border,
+          color: isSelected ? AppColors.brandBlueBright : AppColors.border,
           width: isSelected ? 1.3 : 1.1,
         ),
       ),
@@ -351,7 +351,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
                   border: Border.all(
                     color: isSelected
                         ? AppColors.brandBlue
-                        : const Color(0xFFCBD5E1),
+                        : AppColors.textFaint,
                     width: isSelected ? 5.5 : 1.6,
                   ),
                 ),
@@ -396,7 +396,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
           contentPadding: const EdgeInsets.all(16),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFDCE4EE)),
+            borderSide: const BorderSide(color: AppColors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
@@ -414,7 +414,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF0D8),
+        color: AppColors.warningTint,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -424,7 +424,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
             padding: EdgeInsets.only(top: 2),
             child: Icon(
               Icons.notifications_none_rounded,
-              color: Color(0xFF9A5212),
+              color: AppColors.warningText,
               size: 22,
             ),
           ),
@@ -438,7 +438,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF8F4B10),
+                    color: AppColors.warningText,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -447,7 +447,7 @@ class _TeacherUnavailableScreenState extends State<TeacherUnavailableScreen> {
                   'wali murid kelas $_cleanClassName menerima notifikasi.',
                   style: GoogleFonts.poppins(
                     fontSize: 11.5,
-                    color: const Color(0xFF9A5212),
+                    color: AppColors.warningText,
                     height: 1.35,
                   ),
                 ),

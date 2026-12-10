@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../models/student_grade.dart';
 import '../providers/grade_provider.dart';
 
@@ -71,7 +72,7 @@ class _InputGradeScreenState extends State<InputGradeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(grades.errorMessage ?? 'Gagal menyimpan nilai. Silakan coba lagi.'),
-          backgroundColor: const Color(0xFFDC2626),
+          backgroundColor: AppColors.dangerText,
         ),
       );
     }
@@ -82,7 +83,7 @@ class _InputGradeScreenState extends State<InputGradeScreen> {
     final grades = context.watch<GradeProvider>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       appBar: AppBar(
         title: Text(_editing ? 'Ubah Nilai' : 'Tambah Nilai', style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
@@ -94,7 +95,7 @@ class _InputGradeScreenState extends State<InputGradeScreen> {
             Text(widget.student.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             Text(
               'NIS ${widget.student.nis} · ${grades.selected?.label ?? '-'}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             const SizedBox(height: 20),
             const Text('Jenis penilaian', style: TextStyle(fontWeight: FontWeight.w600)),

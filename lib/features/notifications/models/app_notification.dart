@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+
 /// Tampilan per jenis notifikasi. Jenis dari server (`type`) dipetakan di
 /// satu tempat ini; jenis baru yang belum dikenal tampil sebagai [info].
 enum NotificationKind {
-  attendance(Icons.check_rounded, Color(0xFF1D8F5A), Color(0xFFE4F6EB)),
-  absent(Icons.person_off_outlined, Color(0xFFC62828), Color(0xFFFDE7E7)),
-  grade(Icons.bookmark_added_outlined, Color(0xFF1A6FCC), Color(0xFFEAF3FE)),
-  schedule(Icons.calendar_today_outlined, Color(0xFF1A6FCC), Color(0xFFEAF3FE)),
-  homeroom(Icons.groups_outlined, Color(0xFF7A63CD), Color(0xFFEFEBFB)),
-  substitute(Icons.swap_horiz_rounded, Color(0xFFD97706), Color(0xFFFEF0D8)),
-  info(Icons.info_outline_rounded, Color(0xFFD97706), Color(0xFFFEF0D8));
+  attendance(Icons.check_rounded, AppColors.successText, AppColors.successTint),
+  absent(Icons.person_off_outlined, AppColors.dangerText, AppColors.dangerTint),
+  grade(Icons.bookmark_added_outlined, AppColors.brandBlue, AppColors.brandTint),
+  schedule(Icons.calendar_today_outlined, AppColors.brandBlue, AppColors.brandTint),
+  homeroom(Icons.groups_outlined, AppColors.violet, AppColors.violetTint),
+  substitute(Icons.swap_horiz_rounded, AppColors.warningText, AppColors.warningTint),
+  info(Icons.info_outline_rounded, AppColors.warningText, AppColors.warningTint);
 
   final IconData icon;
   final Color color;

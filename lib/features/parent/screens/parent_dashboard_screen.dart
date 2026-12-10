@@ -117,7 +117,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
                           detail: recap == null || recap.total == 0
                               ? 'Belum ada catatan'
                               : '${recap.hadir} dari ${recap.total} pertemuan',
-                          colors: const [Color(0xFF1560C4), Color(0xFF2B8FEB)],
+                          colors: const [AppColors.gradientStart, AppColors.gradientEnd],
                           onTap: widget.onOpenAttendance,
                         ),
                       ),
@@ -144,7 +144,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
                     widget.onOpenSchedule,
                   ),
                   const SizedBox(height: 14),
-                  if (next != null) _lessonCard(next, badge: ('Berikutnya', const Color(0xFFB45309)))
+                  if (next != null) _lessonCard(next, badge: ('Berikutnya', AppColors.warningText))
                   else _emptyCard(today == null ? 'Memuat jadwal...' : 'Pelajaran hari ini sudah selesai atau tidak ada jadwal.'),
                   const SizedBox(height: 24),
                   _titleWithAction('Kehadiran Terbaru', 'Hari ini', 'Lihat semua', widget.onOpenAttendance),
@@ -196,7 +196,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1560C4), Color(0xFF2B8FEB)],
+          colors: [AppColors.gradientStart, AppColors.gradientEnd],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
@@ -296,7 +296,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: [
-          BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 6)),
+          BoxShadow(color: AppColors.textDark.withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 6)),
         ],
       ),
       child: Row(
@@ -304,7 +304,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
           Container(
             width: 54,
             height: 54,
-            decoration: BoxDecoration(color: const Color(0xFFEAF3FE), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(16)),
             child: const Icon(Icons.person_rounded, color: AppColors.brandBlue, size: 30),
           ),
           const SizedBox(width: 14),

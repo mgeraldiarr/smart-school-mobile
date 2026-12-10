@@ -52,7 +52,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with Notification
                   : SystemUiOverlayStyle.dark)
               .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F7FC),
+        backgroundColor: AppColors.pageBackground,
         body: IndexedStack(
           index: _currentIndex,
           children: [
