@@ -50,6 +50,14 @@ CaptureFailure? checkFaceCount(int count, {required bool requireSingleFace}) {
   return null;
 }
 
+/// Jumlah wajah yang bisa tertukar dengan wajah utama. Orang di latar belakang
+/// (lebarnya kurang dari separuh wajah terbesar) tidak dihitung.
+int competingFaces(List<double> widths) {
+  if (widths.isEmpty) return 0;
+  final largest = widths.reduce((a, b) => a >= b ? a : b);
+  return widths.where((w) => w >= largest / 2).length;
+}
+
 /// Wajah terbesar = orang yang paling dekat ke kamera.
 T largestFace<T>(List<T> faces, double Function(T) area) =>
     faces.reduce((a, b) => area(a) >= area(b) ? a : b);
@@ -62,8 +70,8 @@ class FaceCapturePipeline {
   FaceCapturePipeline({required this.embedder, required this.detector})
     : _preprocessor = FacePreprocessor(inputSize: embedder.inputSize);
 
-  /// Pendaftaran memakai `requireSingleFace: true` supaya wajah orang lain di
-  /// belakang tidak ikut tersimpan.
+  /// Pendaftaran memakai `requireSingleFace: true` supaya wajah orang lain yang
+  /// sama dekatnya tidak ikut tersimpan.
   Future<CaptureResult> fromPhoto(
     XFile photo, {
     bool requireSingleFace = true,
@@ -72,7 +80,10 @@ class FaceCapturePipeline {
     final faces = await detector.processImage(InputImage.fromFilePath(photo.path));
     detectWatch.stop();
 
-    final failure = checkFaceCount(faces.length, requireSingleFace: requireSingleFace);
+    final failure = checkFaceCount(
+      competingFaces([for (final f in faces) f.boundingBox.width]),
+      requireSingleFace: requireSingleFace,
+    );
     if (failure != null) return CaptureResult.failed(failure);
     final face = largestFace(
       faces,

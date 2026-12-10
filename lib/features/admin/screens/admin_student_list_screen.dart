@@ -57,17 +57,27 @@ class _AdminStudentListScreenState extends State<AdminStudentListScreen> {
     );
   }
 
-  /// Membuka layar pendaftaran wajah; daftar dimuat ulang bila tersimpan.
+  /// Membuka layar pendaftaran wajah. Setelah tersimpan, admin bisa langsung
+  /// lanjut ke siswa berikutnya yang belum terdaftar.
   Future<void> _enroll(AdminStudent student) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => FaceEnrollmentScreen(
-          student: student,
-          className: widget.schoolClass.name,
+    final admin = context.read<AdminProvider>();
+    final navigator = Navigator.of(context);
+    AdminStudent? current = student;
+    while (current != null && mounted) {
+      final next = admin.nextUnenrolled(current.id);
+      final result = await navigator.push<EnrollmentResult>(
+        MaterialPageRoute(
+          builder: (_) => FaceEnrollmentScreen(
+            student: current!,
+            className: widget.schoolClass.name,
+            nextStudentName: next?.fullName,
+          ),
         ),
-      ),
-    );
-    if (saved == true && mounted) _refresh();
+      );
+      if (result == null || !mounted) return;
+      await _refresh();
+      current = result == EnrollmentResult.savedContinue ? next : null;
+    }
   }
 
   Future<void> _showEnrolledOptions(AdminStudent student) async {

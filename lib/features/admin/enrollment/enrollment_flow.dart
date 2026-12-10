@@ -1,42 +1,54 @@
-import '../../face_recognition/face_math.dart';
-
-/// Logika alur pendaftaran wajah terpandu (lurus → kiri → kanan → kedip).
+/// Logika alur pendaftaran wajah terpandu: lihat lurus, toleh ke satu sisi,
+/// lalu ke sisi sebaliknya. Sisi mana pun boleh lebih dulu.
 ///
 /// Murni Dart, tanpa kamera atau Flutter: layar mengirim pembacaan wajah tiap
-/// frame lewat [EnrollmentFlow.onReading], lalu bereaksi pada sinyal yang
-/// dikembalikan (ambil foto, atau kedip lolos). Dengan begitu seluruh aturan
-/// alur bisa dites unit.
+/// frame lewat [EnrollmentFlow.onReading], lalu mengambil foto saat diminta.
+/// Dengan begitu seluruh aturan alur bisa dites unit.
+///
+/// Tidak ada langkah kedip. Gerakan menoleh ke dua arah sudah membuktikan wajah
+/// hidup (foto cetak tidak bisa melakukannya), dan admin menyaksikan langsung.
+library;
 
 /// Angka toleransi. Boleh disetel saat uji perangkat; catat alasannya di sini.
 class EnrollmentTuning {
   EnrollmentTuning._();
 
-  /// Lurus: kepala tidak menoleh/menunduk lebih dari ini (derajat).
-  static const double straightMaxYaw = 10;
-  static const double straightMaxPitch = 15;
+  /// Lurus: kepala tidak menoleh/menunduk lebih dari ini (derajat). Batas
+  /// tunduk longgar karena bergantung pada tinggi HP yang dipegang admin.
+  static const double straightMaxYaw = 15;
+  static const double straightMaxPitch = 25;
 
-  /// Kiri/kanan: kepala menoleh minimal sejauh ini (derajat).
-  static const double turnMinYaw = 25;
+  /// Batas tunduk setelah [relaxPitchAfter], supaya alur tidak pernah macet di
+  /// sini. Guru nanti memindai dari sudut yang kurang lebih sama.
+  static const double relaxedMaxPitch = 45;
+  static const Duration relaxPitchAfter = Duration(seconds: 5);
+
+  /// Menoleh dihitung dari posisi lurus siswa, bukan dari angka nol kamera.
+  /// Terlalu jauh membuat foto kurang mirip wajah depan.
+  static const double turnMinYaw = 15;
+  static const double turnMaxYaw = 40;
 
   /// Pose harus bertahan selama ini sebelum foto diambil.
-  static const Duration holdDuration = Duration(milliseconds: 500);
+  static const Duration straightHold = Duration(milliseconds: 400);
+  static const Duration turnHold = Duration(milliseconds: 200);
+
+  /// Pembacaan meleset sesaat (goyang, satu frame buram) tidak mengulang hitungan.
+  static const Duration poseLossTolerance = Duration(milliseconds: 250);
 
   /// Lebar kotak wajah minimal, dibanding lebar frame.
-  static const double minFaceWidthRatio = 0.30;
+  static const double minFaceWidthRatio = 0.25;
 
-  /// Peluang mata terbuka dari ML Kit: di atas = terbuka, di bawah = tertutup.
-  static const double eyeOpen = 0.8;
-  static const double eyeClosed = 0.2;
+  /// Jeda sebelum petunjuk pose muncul, supaya tidak mengganggu yang lancar.
+  static const Duration hintAfter = Duration(seconds: 2);
 
-  /// Mata harus terbuka lagi dalam waktu ini sejak menutup.
-  static const Duration blinkWindow = Duration(seconds: 5);
+  /// Setelah selama ini di satu langkah tanpa berhasil, tampilkan petunjuk cahaya.
+  static const Duration slowHintAfter = Duration(seconds: 15);
 
-  /// Setelah selama ini di satu langkah tanpa berhasil, tampilkan petunjuk.
-  static const Duration slowHintAfter = Duration(seconds: 20);
-
-  /// Sampel kiri/kanan harus mirip sampel lurus minimal sebesar ini
-  /// (mencegah orang berganti di tengah alur).
-  static const double minSampleSimilarity = 0.5;
+  /// Foto menoleh yang kemiripannya di bawah ini terhadap foto lurus diambil
+  /// ulang, paling banyak [maxSampleRetries] kali per langkah. Setelah itu foto
+  /// diterima tetapi ditandai agar diperiksa admin.
+  static const double minSampleSimilarity = 0.35;
+  static const int maxSampleRetries = 2;
 }
 
 /// Pembacaan satu frame dari ML Kit. Nilai null = ML Kit tidak tahu.
@@ -45,188 +57,166 @@ class FaceReading {
 
   /// Lebar kotak wajah terbesar dibagi lebar frame (0..1).
   final double faceWidthRatio;
+
+  /// Menoleh (derajat). Tandanya membedakan sisi.
   final double? yaw;
+
+  /// Positif = mendongak, negatif = menunduk (derajat).
   final double? pitch;
-  final double? leftEyeOpen;
-  final double? rightEyeOpen;
 
   const FaceReading({
     required this.faceCount,
     required this.faceWidthRatio,
     this.yaw,
     this.pitch,
-    this.leftEyeOpen,
-    this.rightEyeOpen,
   });
 }
 
-enum EnrollmentStep { straight, left, right, blink, done }
+enum EnrollmentStep { straight, firstTurn, secondTurn, done }
 
-enum FlowSignal { none, capture, livenessPassed }
-
-/// Apakah yaw dari ML Kit berarti siswa menoleh ke kiri DIRINYA, cukup jauh.
-///
-/// Satu-satunya tempat pemetaan arah. Yaw ML Kit diukur pada gambar mentah
-/// yang tidak dicerminkan (hanya pratinjau kamera depan yang dicerminkan),
-/// jadi tandanya sama di kedua kamera. `frontCamera` disimpan agar mudah
-/// dibedakan bila uji perangkat membuktikan sebaliknya. WAJIB dicek di HP.
-bool isTurnedToStudentLeft(double yaw, {required bool frontCamera}) {
-  if (yaw.abs() < EnrollmentTuning.turnMinYaw) return false;
-  return yaw > 0;
-}
-
-bool _isTurnedToStudentRight(double yaw, {required bool frontCamera}) =>
-    isTurnedToStudentLeft(-yaw, frontCamera: frontCamera);
-
-/// Sampel ke-1 dst. harus cukup mirip dengan sampel ke-0 (lurus).
-bool samplesConsistent(
-  List<List<double>> samples, {
-  double minSimilarity = EnrollmentTuning.minSampleSimilarity,
-}) {
-  for (var i = 1; i < samples.length; i++) {
-    if (cosineSimilarity(samples.first, samples[i]) < minSimilarity) return false;
-  }
-  return true;
-}
-
-enum _BlinkPhase { waitOpen, waitClosed, waitReopen }
+enum FlowSignal { none, capture }
 
 class EnrollmentFlow {
-  final bool frontCamera;
-
   /// Sumber waktu; tes memakai jam palsu.
   final DateTime Function() now;
 
-  EnrollmentFlow({required this.frontCamera, this.now = DateTime.now}) {
+  EnrollmentFlow({this.now = DateTime.now}) {
     _stepStart = now();
   }
 
-  DateTime _now() => now();
-
   EnrollmentStep _step = EnrollmentStep.straight;
   String? _warning;
-  DateTime? _holdStart;
   late DateTime _stepStart;
+  DateTime? _holdStart;
+  DateTime? _lastPoseOk;
   bool _awaitingSample = false;
-  _BlinkPhase _blink = _BlinkPhase.waitOpen;
-  DateTime? _closedAt;
+  int _retries = 0;
+
+  /// Yaw siswa saat melihat lurus; acuan untuk menghitung seberapa jauh menoleh.
+  double _straightYaw = 0;
+  double _lastYaw = 0;
+
+  /// Sisi yang sudah difoto: 1 atau -1, 0 bila belum ada.
+  int _firstSide = 0;
+
+  final Set<int> _doubtfulSamples = {};
 
   EnrollmentStep get step => _step;
   String? get warning => _warning;
 
+  /// Pose sudah benar dan sedang ditahan.
+  bool get isHolding => _holdStart != null;
+
+  /// Indeks foto yang tetap kurang mirip setelah diulang; admin perlu memeriksanya.
+  Set<int> get doubtfulSamples => Set.unmodifiable(_doubtfulSamples);
+
   String get instruction => switch (_step) {
     EnrollmentStep.straight => 'Lihat lurus ke kamera',
-    EnrollmentStep.left => 'Toleh ke kiri perlahan',
-    EnrollmentStep.right => 'Toleh ke kanan perlahan',
-    EnrollmentStep.blink => 'Kedipkan mata',
+    EnrollmentStep.firstTurn => 'Toleh pelan ke samping',
+    EnrollmentStep.secondTurn => 'Sekarang toleh ke sisi sebaliknya',
     EnrollmentStep.done => 'Selesai',
   };
 
   FlowSignal onReading(FaceReading r) {
     if (_step == EnrollmentStep.done || _awaitingSample) return FlowSignal.none;
 
-    final faceProblem = _faceProblem(r);
-    if (faceProblem != null) {
-      _warning = faceProblem;
-      _holdStart = null;
+    final problem = _faceProblem(r) ?? _poseProblem(r);
+    final time = now();
+
+    if (problem != null) {
+      final lastOk = _lastPoseOk;
+      if (lastOk == null || time.difference(lastOk) > EnrollmentTuning.poseLossTolerance) {
+        _holdStart = null;
+      }
+      _warning = _visibleWarning(problem, time);
       return FlowSignal.none;
     }
 
-    final signal = _step == EnrollmentStep.blink ? _onBlinkReading(r) : _onPoseReading(r);
-    if (signal == FlowSignal.none) {
-      _warning = _now().difference(_stepStart) > EnrollmentTuning.slowHintAfter
-          ? 'Pastikan cahaya cukup dan wajah terlihat jelas'
-          : null;
-    } else {
-      _warning = null;
-    }
-    return signal;
-  }
-
-  /// Foto sampel berhasil diproses: lanjut ke langkah berikutnya.
-  void onSampleAccepted() {
-    _awaitingSample = false;
-    _holdStart = null;
-    _step = EnrollmentStep.values[_step.index + 1];
-    _stepStart = _now();
-  }
-
-  /// Foto sampel gagal (tidak ada wajah / lebih dari satu): ulangi langkah ini.
-  void onSampleRejected() {
-    _awaitingSample = false;
-    _holdStart = null;
-  }
-
-  void restart() {
-    _step = EnrollmentStep.straight;
     _warning = null;
-    _holdStart = null;
+    _lastPoseOk = time;
+    final start = _holdStart ??= time;
+    final hold = _step == EnrollmentStep.straight
+        ? EnrollmentTuning.straightHold
+        : EnrollmentTuning.turnHold;
+    if (time.difference(start) < hold) return FlowSignal.none;
+
+    _lastYaw = r.yaw!;
+    _awaitingSample = true;
+    return FlowSignal.capture;
+  }
+
+  /// Foto berhasil diproses. [similarity] = kemiripan dengan foto lurus (null
+  /// untuk foto lurus itu sendiri). False berarti fotonya harus diambil ulang.
+  bool onSample({double? similarity}) {
+    final doubtful = similarity != null && similarity < EnrollmentTuning.minSampleSimilarity;
+    if (doubtful && _retries < EnrollmentTuning.maxSampleRetries) {
+      _retries++;
+      onSampleRejected();
+      return false;
+    }
+    if (doubtful) _doubtfulSamples.add(_step.index);
+
+    if (_step == EnrollmentStep.straight) {
+      _straightYaw = _lastYaw;
+    } else if (_step == EnrollmentStep.firstTurn) {
+      _firstSide = (_lastYaw - _straightYaw) > 0 ? 1 : -1;
+    }
+    _step = EnrollmentStep.values[_step.index + 1];
+    _stepStart = now();
+    _retries = 0;
+    _resetPose();
+    return true;
+  }
+
+  /// Foto gagal, atau kamera sempat terputus: ulangi langkah ini saja.
+  void onSampleRejected() => _resetPose();
+
+  void _resetPose() {
     _awaitingSample = false;
-    _blink = _BlinkPhase.waitOpen;
-    _closedAt = null;
-    _stepStart = _now();
+    _holdStart = null;
+    _lastPoseOk = null;
+    _warning = null;
+  }
+
+  static const _urgentProblems = {
+    'Arahkan kamera ke wajah siswa',
+    'Pastikan hanya satu wajah di kamera',
+    'Dekatkan kamera',
+    'Terlalu jauh, kembali sedikit',
+  };
+
+  /// Masalah kamera tampil langsung; petunjuk pose menunggu sebentar.
+  String? _visibleWarning(String problem, DateTime time) {
+    if (_urgentProblems.contains(problem)) return problem;
+    final elapsed = time.difference(_stepStart);
+    if (elapsed > EnrollmentTuning.slowHintAfter) {
+      return '$problem. Pastikan cahaya cukup';
+    }
+    return elapsed > EnrollmentTuning.hintAfter ? problem : null;
   }
 
   String? _faceProblem(FaceReading r) {
-    if (r.faceCount == 0) return 'Arahkan kamera ke wajah siswa';
+    if (r.faceCount == 0 || r.yaw == null) return 'Arahkan kamera ke wajah siswa';
     if (r.faceCount > 1) return 'Pastikan hanya satu wajah di kamera';
     if (r.faceWidthRatio < EnrollmentTuning.minFaceWidthRatio) return 'Dekatkan kamera';
     return null;
   }
 
-  FlowSignal _onPoseReading(FaceReading r) {
-    if (!_poseReached(r)) {
-      _holdStart = null;
-      return FlowSignal.none;
+  String? _poseProblem(FaceReading r) {
+    if (_step == EnrollmentStep.straight) {
+      if (r.yaw!.abs() > EnrollmentTuning.straightMaxYaw) return 'Hadapkan wajah ke kamera';
+      final relaxed = now().difference(_stepStart) > EnrollmentTuning.relaxPitchAfter;
+      final maxPitch = relaxed ? EnrollmentTuning.relaxedMaxPitch : EnrollmentTuning.straightMaxPitch;
+      final pitch = r.pitch ?? 0;
+      if (pitch < -maxPitch) return 'Angkat dagu sedikit';
+      if (pitch > maxPitch) return 'Turunkan dagu sedikit';
+      return null;
     }
-    final now = _now();
-    final start = _holdStart ??= now;
-    if (now.difference(start) < EnrollmentTuning.holdDuration) return FlowSignal.none;
 
-    _awaitingSample = true;
-    return FlowSignal.capture;
-  }
-
-  bool _poseReached(FaceReading r) {
-    final yaw = r.yaw;
-    if (yaw == null) return false;
-    return switch (_step) {
-      EnrollmentStep.straight =>
-        r.pitch != null &&
-            yaw.abs() < EnrollmentTuning.straightMaxYaw &&
-            r.pitch!.abs() < EnrollmentTuning.straightMaxPitch,
-      EnrollmentStep.left => isTurnedToStudentLeft(yaw, frontCamera: frontCamera),
-      EnrollmentStep.right => _isTurnedToStudentRight(yaw, frontCamera: frontCamera),
-      _ => false,
-    };
-  }
-
-  /// Kedip = kedua mata terbuka → tertutup → terbuka lagi dalam [blinkWindow].
-  FlowSignal _onBlinkReading(FaceReading r) {
-    final left = r.leftEyeOpen, right = r.rightEyeOpen;
-    if (left == null || right == null) return FlowSignal.none;
-    final open = left > EnrollmentTuning.eyeOpen && right > EnrollmentTuning.eyeOpen;
-    final closed = left < EnrollmentTuning.eyeClosed && right < EnrollmentTuning.eyeClosed;
-    final now = _now();
-
-    switch (_blink) {
-      case _BlinkPhase.waitOpen:
-        if (open) _blink = _BlinkPhase.waitClosed;
-      case _BlinkPhase.waitClosed:
-        if (closed) {
-          _blink = _BlinkPhase.waitReopen;
-          _closedAt = now;
-        }
-      case _BlinkPhase.waitReopen:
-        if (now.difference(_closedAt!) > EnrollmentTuning.blinkWindow) {
-          // Terlalu lama tertutup: bukan kedip. Mulai lagi dari mata terbuka.
-          _blink = open ? _BlinkPhase.waitClosed : _BlinkPhase.waitOpen;
-          _closedAt = null;
-        } else if (open) {
-          _step = EnrollmentStep.done;
-          return FlowSignal.livenessPassed;
-        }
-    }
-    return FlowSignal.none;
+    final turn = r.yaw! - _straightYaw;
+    if (turn.abs() < EnrollmentTuning.turnMinYaw) return 'Toleh sedikit lagi';
+    if (turn.sign == _firstSide) return 'Toleh ke sisi sebaliknya';
+    if (turn.abs() > EnrollmentTuning.turnMaxYaw) return 'Terlalu jauh, kembali sedikit';
+    return null;
   }
 }

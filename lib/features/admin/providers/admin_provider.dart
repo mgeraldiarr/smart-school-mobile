@@ -58,6 +58,17 @@ class AdminProvider extends ChangeNotifier {
     }, fallback: 'Gagal memuat daftar siswa.');
   }
 
+  /// Siswa berikutnya yang belum punya data wajah setelah [studentId], berputar
+  /// ke awal daftar. Null bila semua sudah terdaftar.
+  AdminStudent? nextUnenrolled(int studentId) {
+    final current = _students.indexWhere((s) => s.id == studentId);
+    final ordered = [..._students.skip(current + 1), ..._students.take(current + 1)];
+    for (final student in ordered) {
+      if (!student.faceEnrolled && student.id != studentId) return student;
+    }
+    return null;
+  }
+
   /// Simpan (atau timpa) data wajah. Panggilan kedua saat masih mengirim
   /// langsung ditolak, supaya tombol Simpan yang ditekan dua kali tidak
   /// menghasilkan dua request.
@@ -69,6 +80,7 @@ class AdminProvider extends ChangeNotifier {
         data: {
           'model_version': modelVersion,
           'embeddings': embeddings,
+          // Alur pendaftaran mewajibkan siswa menoleh ke dua sisi.
           'liveness_passed': true,
         },
       ),
