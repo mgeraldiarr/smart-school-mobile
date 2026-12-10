@@ -19,7 +19,9 @@ class FakeApi extends ApiService {
 
   final gets = <Map<String, dynamic>?>[];
   final posts = <String>[];
+  final deletes = <String>[];
   bool failPost = false;
+  int? failDelete; // Kode HTTP saat DELETE gagal; null = berhasil.
 
   @override
   Future<Response> get(String path, {Map<String, dynamic>? queryParameters}) async {
@@ -40,6 +42,19 @@ class FakeApi extends ApiService {
       throw DioException(requestOptions: RequestOptions(path: path));
     }
     return _ok({'unread_count': path.endsWith('read-all') ? 0 : 1});
+  }
+
+  @override
+  Future<Response> delete(String path, {dynamic data}) async {
+    deletes.add(path);
+    final code = failDelete;
+    if (code != null) {
+      throw DioException(
+        requestOptions: RequestOptions(path: path),
+        response: Response(requestOptions: RequestOptions(path: path), statusCode: code),
+      );
+    }
+    return _ok({'unread_count': 1});
   }
 
   Response _ok(Map<String, dynamic> data) =>
@@ -132,6 +147,64 @@ void main() {
       await p.markAllRead();
       expect(p.unreadCount, 0);
       expect(p.items.every((n) => !n.isUnread), isTrue);
+    });
+
+    test('hapus satu: langsung hilang dari daftar dan jumlah belum dibaca berkurang', () async {
+      final api = FakeApi();
+      final p = NotificationProvider(api: api);
+      await p.refresh();
+
+      final ok = await p.remove(p.items.first);
+
+      expect(ok, isTrue);
+      expect(api.deletes, ['/notifications/3']);
+      expect(p.items.map((n) => n.id), [2]);
+      expect(p.unreadCount, 1);
+    });
+
+    test('hapus satu gagal: item dikembalikan ke posisinya', () async {
+      final api = FakeApi()..failDelete = 500;
+      final p = NotificationProvider(api: api);
+      await p.refresh();
+
+      final ok = await p.remove(p.items.first);
+
+      expect(ok, isFalse);
+      expect(p.items.map((n) => n.id), [3, 2]);
+      expect(p.unreadCount, 2);
+      expect(p.errorMessage, isNotNull);
+    });
+
+    test('hapus satu yang sudah tidak ada di server (404) dianggap berhasil', () async {
+      final api = FakeApi()..failDelete = 404;
+      final p = NotificationProvider(api: api);
+      await p.refresh();
+
+      expect(await p.remove(p.items.first), isTrue);
+      expect(p.items.map((n) => n.id), [2]);
+    });
+
+    test('hapus yang sudah dibaca lalu muat ulang dari server', () async {
+      final api = FakeApi();
+      final p = NotificationProvider(api: api);
+      await p.refresh();
+      expect(p.hasRead, isTrue);
+
+      expect(await p.removeRead(), isTrue);
+
+      expect(api.deletes, ['/notifications']);
+      expect(api.gets.length, 2); // refresh awal + muat ulang setelah hapus
+    });
+
+    test('tandai dibaca dari push memakai id', () async {
+      final api = FakeApi();
+      final p = NotificationProvider(api: api);
+      await p.refresh();
+
+      await p.markReadById(3);
+      await p.markReadById(99); // Tidak ada di daftar: diabaikan.
+
+      expect(api.posts, ['/notifications/3/read']);
     });
   });
 }

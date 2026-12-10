@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../notifications/notification_router.dart';
 import 'teacher_schedule_screen.dart';
 import 'student_grades_screen.dart';
 import 'teacher_dashboard_screen.dart';
@@ -16,8 +17,9 @@ class TeacherHomeScreen extends StatefulWidget {
   State<TeacherHomeScreen> createState() => _TeacherHomeScreenState();
 }
 
-class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
+class _TeacherHomeScreenState extends State<TeacherHomeScreen> with NotificationTabs {
   static const int _scheduleTab = 1;
+  static const int _profileTab = 3;
 
   int _currentIndex = 0;
 
@@ -29,8 +31,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
   ];
 
   @override
+  int? tabFor(NotificationDestination destination) => switch (destination) {
+    NotificationDestination.schedule => _scheduleTab,
+    NotificationDestination.profile => _profileTab,
+    _ => null,
+  };
+
+  @override
+  void selectTab(int index) => setState(() => _currentIndex = index);
+
+  @override
   Widget build(BuildContext context) {
-    final hasBlueHeader = _currentIndex == 0 || _currentIndex == 3;
+    final hasBlueHeader = _currentIndex == 0 || _currentIndex == _profileTab;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Header Beranda & Profil berwarna biru, tab lain berlatar terang

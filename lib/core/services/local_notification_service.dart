@@ -18,13 +18,13 @@ class LocalNotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
-  /// [onTap] dipanggil saat pop-up diketuk.
-  Future<void> init({VoidCallback? onTap}) async {
+  /// [onTap] dipanggil saat pop-up diketuk, dengan `payload` dari [show].
+  Future<void> init({void Function(String? payload)? onTap}) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
-        onDidReceiveNotificationResponse: (_) => onTap?.call(),
+        onDidReceiveNotificationResponse: (response) => onTap?.call(response.payload),
       );
       _ready = true;
     } catch (e) {
@@ -40,12 +40,13 @@ class LocalNotificationService {
         ?.requestNotificationsPermission();
   }
 
-  Future<void> show({required int id, required String title, required String body}) async {
+  Future<void> show({required int id, required String title, required String body, String? payload}) async {
     if (!_ready) return;
     await _plugin.show(
       id: id,
       title: title,
       body: body,
+      payload: payload,
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../notifications/notification_router.dart';
 import '../../notifications/screens/notification_center_screen.dart';
+import '../providers/parent_provider.dart';
 import 'parent_dashboard_screen.dart';
 import 'parent_schedule_screen.dart';
 import 'parent_attendance_screen.dart';
@@ -18,7 +21,10 @@ class ParentHomeScreen extends StatefulWidget {
   State<ParentHomeScreen> createState() => _ParentHomeScreenState();
 }
 
-class _ParentHomeScreenState extends State<ParentHomeScreen> {
+class _ParentHomeScreenState extends State<ParentHomeScreen> with NotificationTabs {
+  static const int _attendanceTab = 1;
+  static const int _scheduleTab = 2;
+  static const int _academicTab = 3;
   static const int _profileTab = 4;
 
   int _currentIndex = 0;
@@ -42,6 +48,24 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   }
 
   @override
+  int? tabFor(NotificationDestination destination) => switch (destination) {
+    NotificationDestination.attendance => _attendanceTab,
+    NotificationDestination.schedule => _scheduleTab,
+    NotificationDestination.grades => _academicTab,
+    NotificationDestination.profile => _profileTab,
+  };
+
+  @override
+  void onNotificationOpen(NotificationOpen request) {
+    // Wali dengan beberapa anak: tampilkan anak yang dimaksud notifikasi.
+    final id = request.studentId;
+    if (id != null) context.read<ParentProvider>().selectChild(id);
+  }
+
+  @override
+  void selectTab(int index) => setState(() => _currentIndex = index);
+
+  @override
   Widget build(BuildContext context) {
     // Header tab Beranda & Profil berwarna biru, jadi ikon status bar dibuat putih
     final hasBlueHeader = _currentIndex == 0 || _currentIndex == _profileTab;
@@ -58,8 +82,8 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
           index: _currentIndex,
           children: [
             ParentDashboardScreen(
-              onOpenAttendance: () => setState(() => _currentIndex = 1),
-              onOpenSchedule: () => setState(() => _currentIndex = 2),
+              onOpenAttendance: () => selectTab(_attendanceTab),
+              onOpenSchedule: () => selectTab(_scheduleTab),
               onOpenNotifications: _openNotifications,
             ),
             const ParentAttendanceScreen(),
