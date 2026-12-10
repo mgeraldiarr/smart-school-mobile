@@ -8,13 +8,17 @@ import '../../../core/network/api_service.dart';
 import '../../../core/services/push_service.dart';
 
 class AuthProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService;
   final PushService _push;
 
-  AuthProvider({PushService? push}) : _push = push ?? PushService.instance;
+  AuthProvider({PushService? push, ApiService? api})
+    : _push = push ?? PushService.instance,
+      _apiService = api ?? ApiService();
 
-  /// Push hanya untuk guru & wali (admin tidak menerima notifikasi).
+  /// Push hanya untuk guru & wali (admin tidak menerima notifikasi), dan baru
+  /// setelah sandi awal diganti.
   void _registerPush(String? role) {
+    if (mustChangePassword) return;
     if (role == 'teacher' || role == 'parent') unawaited(_push.register());
   }
 
@@ -28,6 +32,9 @@ class AuthProvider extends ChangeNotifier {
   Map<String, dynamic>? get userData => _userData;
   String? get userRole => _userRole;
   bool get isAuthenticated => _userData != null;
+
+  /// Akun masih memakai sandi awal dari sekolah (`user.must_change_password`).
+  bool get mustChangePassword => (_userData?['user'] as Map?)?['must_change_password'] == true;
 
   // Respons login menyimpan profil di 'teacher', sedangkan /auth/me di 'profile'.
   // 'profile' didahulukan karena selalu berasal dari data server terbaru.
@@ -141,15 +148,46 @@ class AuthProvider extends ChangeNotifier {
   String? get photoUrl => (_userData?['user'] as Map?)?['photo_url'] as String?;
 
   /// Dipanggil setelah foto profil diunggah/dihapus agar data akun tersimpan ikut berganti.
-  Future<void> updatePhotoUrl(String? url) async {
+  Future<void> updatePhotoUrl(String? url) => _updateUser({'photo_url': url});
+
+  Future<void> _updateUser(Map<String, dynamic> changes) async {
     final data = _userData;
     if (data == null) return;
     _userData = {
       ...data,
-      'user': {...?(data['user'] as Map<String, dynamic>?), 'photo_url': url},
+      'user': {...?(data['user'] as Map<String, dynamic>?), ...changes},
     };
     await _apiService.saveUserData(_userData!);
     notifyListeners();
+  }
+
+  /// Mengganti sandi awal dari sekolah (layar wajib ganti sandi). Sandi lama
+  /// tidak dikirim: server mengizinkannya selama akun wajib ganti sandi.
+  Future<bool> setFirstPassword(String password) async {
+    _errorMessage = null;
+    _setLoading(true);
+    try {
+      await _apiService.post(
+        ApiConstants.changePassword,
+        data: {'password': password, 'password_confirmation': password},
+      );
+      await _updateUser({'must_change_password': false});
+      _registerPush(_userRole);
+      _setLoading(false);
+      return true;
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      final errors = body is Map ? body['errors'] : null;
+      _errorMessage = errors is Map && errors.isNotEmpty
+          ? (errors.values.first as List).first.toString()
+          : body is Map && body['message'] is String
+              ? body['message'] as String
+              : 'Gagal menyimpan kata sandi. Periksa koneksi ke server.';
+    } catch (_) {
+      _errorMessage = 'Terjadi kesalahan sistem. Silakan coba lagi.';
+    }
+    _setLoading(false);
+    return false;
   }
 
   /// Pakai data akun tersimpan saat server tidak bisa dihubungi.
@@ -249,6 +287,7 @@ class AuthProvider extends ChangeNotifier {
     await _apiService.clearSession();
     _userData = null;
     _userRole = null;
+    _errorMessage = null;
     notifyListeners();
   }
 }

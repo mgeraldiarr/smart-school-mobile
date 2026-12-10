@@ -59,7 +59,9 @@ class _RealtimeListenerState extends State<RealtimeListener> with WidgetsBinding
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Login/logout: mulai patokan baru dan minta izin pop-up untuk guru/wali.
-    final role = context.watch<AuthProvider>().userRole;
+    // Selama wajib ganti sandi awal, server menolak notifikasi: belum dipantau.
+    final auth = context.watch<AuthProvider>();
+    final role = auth.mustChangePassword ? null : auth.userRole;
     if (role != _role) {
       _role = role;
       if (_watched) {

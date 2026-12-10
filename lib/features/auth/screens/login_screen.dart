@@ -4,10 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../admin/screens/admin_home_screen.dart';
-import '../../parent/screens/parent_home_screen.dart';
-import '../../teacher/screens/teacher_home_screen.dart';
 import '../providers/auth_provider.dart';
+import '../start_destination.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -41,13 +39,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!success || !mounted) return;
 
     // Tujuan mengikuti peran dari server, sama seperti splash saat auto-login.
-    final Widget? home = switch (auth.userRole) {
-      'teacher' => const TeacherHomeScreen(),
-      'parent' => const ParentHomeScreen(),
-      'admin' => const AdminHomeScreen(),
-      _ => null,
-    };
-    if (home == null) {
+    final destination = startDestinationOf(auth);
+    if (destination == StartDestination.login) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Peran akun tidak dikenali. Hubungi admin sekolah.')),
       );
@@ -55,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    navigator.pushReplacement(MaterialPageRoute(builder: (_) => home));
+    navigator.pushReplacement(MaterialPageRoute(builder: (_) => screenFor(destination)));
   }
 
   void _showHelpInfo() {
