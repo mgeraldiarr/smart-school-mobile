@@ -79,7 +79,8 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
   // WIDGET UNTUK MENAMPILKAN DETAIL SISWA
   Widget detailRow(String label, String value, {bool last = false}) {
     return Container(
-      height: 45,
+      constraints: const BoxConstraints(minHeight: 45),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         border: last
             ? null
@@ -93,12 +94,17 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
               style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AppColors.textDark,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: AppColors.textDark,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -391,11 +397,14 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                         children: [
                           const Icon(Icons.refresh, size: 18),
                           const SizedBox(width: 10),
-                          Text(
-                            _alreadyRecorded ? 'Scan Siswa Lain' : 'Bukan Siswa Ini / Scan Ulang',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              _alreadyRecorded ? 'Scan Siswa Lain' : 'Bukan Siswa Ini / Scan Ulang',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],

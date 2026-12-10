@@ -6,6 +6,7 @@ import '../../../core/network/api_service.dart';
 import '../../face_recognition/face_embedder.dart';
 import '../models/admin_class_summary.dart';
 import '../models/admin_student.dart';
+import '../models/face_duplicate.dart';
 
 /// Data untuk admin di aplikasi: progres per kelas, daftar siswa, serta
 /// simpan/hapus data wajah. Embedding sudah dihitung di HP sebelum dikirim.
@@ -23,12 +24,17 @@ class AdminProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isSaving = false;
   String? _errorMessage;
+  List<FaceDuplicate> _duplicates = const [];
 
   List<AdminClassSummary> get classes => _classes;
   List<AdminStudent> get students => _students;
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
   String? get errorMessage => _errorMessage;
+
+  /// Siswa yang wajahnya mirip pada [enroll] terakhir. Terisi berarti data
+  /// belum disimpan dan menunggu keputusan admin.
+  List<FaceDuplicate> get duplicates => _duplicates;
 
   Future<void> loadClasses() async {
     await _load(() async {
@@ -71,8 +77,9 @@ class AdminProvider extends ChangeNotifier {
 
   /// Simpan (atau timpa) data wajah. Panggilan kedua saat masih mengirim
   /// langsung ditolak, supaya tombol Simpan yang ditekan dua kali tidak
-  /// menghasilkan dua request.
-  Future<bool> enroll(int studentId, List<List<double>> embeddings) async {
+  /// menghasilkan dua request. [allowDuplicate] hanya setelah admin memastikan
+  /// siswa yang mirip ([duplicates]) memang orang berbeda.
+  Future<bool> enroll(int studentId, List<List<double>> embeddings, {bool allowDuplicate = false}) async {
     if (_isSaving) return false;
     return _save(
       () => _api.post(
@@ -82,6 +89,7 @@ class AdminProvider extends ChangeNotifier {
           'embeddings': embeddings,
           // Alur pendaftaran mewajibkan siswa menoleh ke dua sisi.
           'liveness_passed': true,
+          if (allowDuplicate) 'allow_duplicate': true,
         },
       ),
       fallback: 'Gagal menyimpan data wajah.',
@@ -120,6 +128,7 @@ class AdminProvider extends ChangeNotifier {
   Future<bool> _save(Future<Response> Function() request, {required String fallback}) async {
     _isSaving = true;
     _errorMessage = null;
+    _duplicates = const [];
     notifyListeners();
     var ok = false;
     try {
@@ -127,6 +136,7 @@ class AdminProvider extends ChangeNotifier {
       ok = true;
     } on DioException catch (e) {
       _errorMessage = _messageOf(e) ?? fallback;
+      _duplicates = _duplicatesOf(e);
     } catch (_) {
       _errorMessage = fallback;
     }
@@ -137,6 +147,16 @@ class AdminProvider extends ChangeNotifier {
 
   static List<dynamic> _list(Response response) =>
       (response.data['data'] as List<dynamic>?) ?? const [];
+
+  static List<FaceDuplicate> _duplicatesOf(DioException e) {
+    final body = e.response?.data;
+    final data = e.response?.statusCode == 409 && body is Map ? body['data'] : null;
+    final matches = data is Map ? data['matches'] : null;
+    return [
+      if (matches is List)
+        for (final m in matches) FaceDuplicate.fromJson(m as Map<String, dynamic>),
+    ];
+  }
 
   static String? _messageOf(DioException e) {
     final body = e.response?.data;

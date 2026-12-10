@@ -131,6 +131,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
   Widget detailRow(String label, String value, {bool last = false}) {
     return Container(
       constraints: const BoxConstraints(minHeight: 45),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         border: last
             ? null
@@ -144,12 +145,17 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
               style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
             ),
           ),
         ],
@@ -254,33 +260,35 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                             size: 40,
                           ),
                           const SizedBox(width: 15),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'MATA PELAJARAN',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: Colors.white70,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'MATA PELAJARAN',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.white70,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                schedule.subjectName,
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                const SizedBox(height: 5),
+                                Text(
+                                  schedule.subjectName,
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                'Kelas ${schedule.className}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white70,
+                                Text(
+                                  'Kelas ${schedule.className}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -375,11 +383,14 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                             else
                               const Icon(Icons.check, size: 18),
                             const SizedBox(width: 10),
-                            Text(
-                              schedule.isStarted ? 'Lanjutkan Presensi Siswa' : 'Konfirmasi Mulai Mengajar',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                            Flexible(
+                              child: Text(
+                                schedule.isStarted ? 'Lanjutkan Presensi Siswa' : 'Konfirmasi Mulai Mengajar',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],

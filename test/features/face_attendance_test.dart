@@ -85,6 +85,23 @@ void main() {
       expect(result.similarity, closeTo(1.0, 1e-9));
     });
 
+    test('dua siswa melewati batas: keduanya jadi pilihan guru, paling mirip dulu', () {
+      final twins = FaceGallery.fromJson({
+        ...galleryJson(),
+        'students': [
+          {'student_id': 21, 'nis': '1', 'name': 'Ahmad', 'status': 'Belum_Absen', 'embeddings': [[0.9, 0.436, 0, 0]]},
+          {'student_id': 22, 'nis': '2', 'name': 'Budi', 'status': 'Belum_Absen', 'embeddings': [unit(0)]},
+          {'student_id': 23, 'nis': '3', 'name': 'Citra', 'status': 'Belum_Absen', 'embeddings': [unit(2)]},
+        ],
+      });
+
+      final result = twins.identify(unit(0));
+
+      expect(result.isAmbiguous, isTrue);
+      expect(result.candidates.map((c) => c.student.name), ['Budi', 'Ahmad']);
+      expect(gallery.identify(unit(1)).isAmbiguous, isFalse);
+    });
+
     test('di bawah batas tidak dikenali, tapi skor tertinggi tetap dilaporkan', () {
       // cos(unit(0), [0.7, 0, 0, 0.714]) ~= 0.70 < 0.75
       final result = gallery.identify([0.7, 0, 0, 0.714]);

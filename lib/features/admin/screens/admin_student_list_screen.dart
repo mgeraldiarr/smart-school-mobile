@@ -258,21 +258,21 @@ class _StudentTile extends StatelessWidget {
           student.fullName,
           style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(
-          'NIS ${student.nis}',
-          style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+        // Status di bawah nama, supaya nama panjang tidak terjepit di HP kecil.
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              student.faceEnrolled ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: color,
-              size: 18,
+            Text(
+              'NIS ${student.nis}',
+              style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
             ),
-            const SizedBox(width: 4),
             Text(status, style: GoogleFonts.poppins(fontSize: 12, color: color)),
           ],
+        ),
+        trailing: Icon(
+          student.faceEnrolled ? Icons.check_circle : Icons.radio_button_unchecked,
+          color: color,
+          size: 20,
         ),
       ),
     );

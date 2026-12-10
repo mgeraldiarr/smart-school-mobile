@@ -41,7 +41,11 @@ class SmartSchoolApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Smart School',
         scaffoldMessengerKey: RealtimeListener.messengerKey,
-        builder: (context, child) => RealtimeListener(child: child ?? const SizedBox.shrink()),
+        // Ukuran huruf mengikuti pengaturan HP, dibatasi 1,3x supaya tata letak tidak rusak.
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: RealtimeListener(child: child ?? const SizedBox.shrink()),
+        ),
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,

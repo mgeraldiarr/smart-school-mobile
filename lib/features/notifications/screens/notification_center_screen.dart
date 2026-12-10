@@ -218,21 +218,13 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                 color: AppColors.textMuted,
                 visualDensity: VisualDensity.compact,
               ),
-              TextButton(
+              // Ikon, bukan teks: di HP kecil teksnya menjepit judul.
+              IconButton(
                 onPressed: unread > 0 ? () => _markAll(p) : null,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  'Tandai dibaca',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: unread > 0 ? AppColors.brandBlue : AppColors.textMuted.withValues(alpha: 0.5),
-                  ),
-                ),
+                tooltip: 'Tandai semua dibaca',
+                icon: const Icon(Icons.done_all_rounded),
+                color: AppColors.brandBlue,
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),

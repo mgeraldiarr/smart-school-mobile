@@ -10,6 +10,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../face_recognition/face_capture_pipeline.dart';
 import '../../face_recognition/face_embedder.dart';
 import '../models/attendance_session.dart';
+import '../models/face_gallery.dart';
 import '../providers/face_attendance_controller.dart';
 import '../../teacher/models/teacher_schedule.dart';
 import 'attendance_verification_screen.dart';
@@ -189,6 +190,34 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
     if (keManual == true && mounted) Navigator.pop(context);
   }
 
+  // DUA SISWA ATAU LEBIH SAMA-SAMA COCOK: GURU YANG MEMILIH
+  Future<({GalleryStudent student, double similarity})?> pilihSiswa(FaceIdentification cocok) =>
+      showModalBottomSheet(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ListTile(
+                  title: Text('Siapa siswa ini?', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Wajahnya mirip dengan beberapa siswa. Pilih siswa yang ada di depan Anda.'),
+                ),
+                for (final c in cocok.candidates)
+                  ListTile(
+                    leading: const Icon(Icons.person_rounded, color: AppColors.brandBlue),
+                    title: Text(c.student.name),
+                    subtitle: Text('NIS ${c.student.nis} • kemiripan ${(c.similarity * 100).round()}%'),
+                    onTap: () => Navigator.pop(ctx, c),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+
   // MENGAMBIL FOTO, MENCOCOKKAN DI HP, LALU MEMBUKA VERIFIKASI GURU
   Future<void> pindaiWajah() async {
     if (!kameraSiap || cameraController == null || sedangMemindai) {
@@ -229,8 +258,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       }
 
       final cocok = absensi.identify(tangkapan.embedding);
-      final siswa = cocok.student;
-      if (siswa == null) {
+      if (cocok.candidates.isEmpty) {
         gagalBeruntun++;
         if (gagalBeruntun >= batasGagal) {
           await tawarkanManual(cocok.similarity, galeri.threshold);
@@ -244,14 +272,17 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       }
       gagalBeruntun = 0;
 
+      final pilihan = cocok.isAmbiguous ? await pilihSiswa(cocok) : cocok.candidates.first;
+      if (pilihan == null || !mounted) return;
+
       await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => AttendanceVerificationScreen(
             schedule: widget.schedule,
             controller: absensi,
-            student: siswa,
-            similarity: cocok.similarity,
+            student: pilihan.student,
+            similarity: pilihan.similarity,
             facePhoto: tangkapan.cropPng,
             detectedAt: waktu,
           ),

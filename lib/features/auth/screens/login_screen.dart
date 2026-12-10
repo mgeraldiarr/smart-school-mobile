@@ -507,7 +507,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Info penggunaan NUPTK / NISM
+            // Info penggunaan NUPTK / NIS
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -534,7 +534,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           const TextSpan(text: 'Gunakan '),
                           _boldBlueSpan('NUPTK'),
                           const TextSpan(text: ' untuk Guru atau '),
-                          _boldBlueSpan('NISM'),
+                          _boldBlueSpan('NIS'),
                           const TextSpan(text: ' siswa untuk Wali Murid.'),
                         ],
                       ),
@@ -567,8 +567,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-            // Input Identifier (NISM / NUPTK)
-            _buildFieldLabel('NISM / NUPTK'),
+            // Input Identifier (NIS / NUPTK)
+            _buildFieldLabel('NIS / NUPTK'),
             const SizedBox(height: 8),
             TextFormField(
               controller: _identifierController,
@@ -582,12 +582,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: AppColors.textDark,
               ),
               decoration: _inputDecoration(
-                hintText: 'Masukkan NISM atau NUPTK',
+                hintText: 'Masukkan NIS atau NUPTK',
                 prefixIcon: Icons.person_outline,
               ),
               validator: (val) {
                 if (val == null || val.trim().isEmpty) {
-                  return 'NISM / NUPTK wajib diisi';
+                  return 'NIS / NUPTK wajib diisi';
                 }
                 return null;
               },
