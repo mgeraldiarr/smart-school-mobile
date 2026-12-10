@@ -13,6 +13,10 @@ class _Shell extends StatefulWidget {
 class _ShellState extends State<_Shell> with NotificationTabs {
   int tab = 0;
   NotificationOpen? opened;
+  int? question;
+
+  @override
+  void openQuestion(int id) => setState(() => question = id);
 
   @override
   int? tabFor(NotificationDestination destination) =>
@@ -59,6 +63,13 @@ void main() {
       expect(of('jenis_baru_dari_server'), isNull);
     });
 
+    test('pesan Tanya Guru membawa id percakapan; tanpa id tidak ada tujuan', () {
+      final open = NotificationRouter.resolve('question_message', const {'question_id': '7', 'student_id': '21'});
+      expect(open?.destination, NotificationDestination.question);
+      expect(open?.questionId, 7);
+      expect(NotificationRouter.resolve('question_message', const {}), isNull);
+    });
+
     test('student_id dibaca dari angka maupun teks (data push FCM selalu teks)', () {
       expect(NotificationRouter.resolve('grade_posted', {'student_id': 21})!.studentId, 21);
       expect(NotificationRouter.resolve('grade_posted', {'student_id': '21'})!.studentId, 21);
@@ -84,6 +95,18 @@ void main() {
       expect(find.text('pusat notifikasi'), findsNothing);
       expect(find.text('tab 1'), findsOneWidget);
       expect(NotificationRouter.pending.value, isNull);
+    });
+
+    testWidgets('pesan Tanya Guru membuka percakapannya tanpa pindah tab', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: _Shell()));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+
+      NotificationRouter.open('question_message', const {'question_id': 7});
+      await tester.pumpAndSettle();
+
+      expect(find.text('pusat notifikasi'), findsNothing);
+      expect(tester.state<_ShellState>(find.byType(_Shell)).question, 7);
     });
 
     testWidgets('permintaan sebelum kerangka tampil diambil saat tampil', (tester) async {

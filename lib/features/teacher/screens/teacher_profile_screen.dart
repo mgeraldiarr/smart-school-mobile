@@ -12,6 +12,7 @@ import '../../../core/widgets/profile_photo_picker.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../notifications/providers/notification_provider.dart';
+import '../../questions/providers/question_provider.dart';
 import '../providers/grade_provider.dart';
 import '../providers/teacher_provider.dart';
 
@@ -79,10 +80,12 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     final teacher = context.read<TeacherProvider>();
     final grades = context.read<GradeProvider>();
     final notifications = context.read<NotificationProvider>();
+    final questions = context.read<QuestionProvider>();
     await context.read<AuthProvider>().logout();
     teacher.clear();
     grades.clear();
     notifications.clear();
+    questions.clear();
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,

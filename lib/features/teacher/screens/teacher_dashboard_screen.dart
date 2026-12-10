@@ -12,6 +12,8 @@ import '../models/teacher_schedule.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../notifications/screens/notification_center_screen.dart';
 import '../../notifications/widgets/unread_badge.dart';
+import '../../questions/providers/question_provider.dart';
+import '../../questions/widgets/question_entry_card.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/schedule_card.dart';
 import 'teacher_unavailable_screen.dart';
@@ -36,6 +38,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     await Future.wait([
       context.read<TeacherProvider>().loadTodaySchedules(),
       context.read<NotificationProvider>().refresh(),
+      context.read<QuestionProvider>().refresh(),
     ]);
   }
 
@@ -65,6 +68,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 ),
               );
             },
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: QuestionEntryCard(teacher: true),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),

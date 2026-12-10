@@ -53,6 +53,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> with NotificationTa
     NotificationDestination.schedule => _scheduleTab,
     NotificationDestination.grades => _academicTab,
     NotificationDestination.profile => _profileTab,
+    NotificationDestination.question => null, // Layar sendiri, bukan tab.
   };
 
   @override

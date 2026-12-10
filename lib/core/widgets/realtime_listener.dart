@@ -10,6 +10,7 @@ import '../../features/notifications/models/app_notification.dart';
 import '../../features/notifications/notification_router.dart';
 import '../../features/notifications/providers/notification_provider.dart';
 import '../../features/parent/providers/parent_provider.dart';
+import '../../features/questions/providers/question_provider.dart';
 import '../../features/teacher/providers/teacher_provider.dart';
 import '../services/local_notification_service.dart';
 import '../services/push_service.dart';
@@ -86,8 +87,11 @@ class _RealtimeListenerState extends State<RealtimeListener> with WidgetsBinding
     final fresh = await context.read<NotificationProvider>().sync();
     if (!mounted || fresh.isEmpty) return;
     if (popup) {
+      final openQuestion = context.read<QuestionProvider>().openId;
       // Paling lama dulu, supaya urutan di laci notifikasi benar.
       for (final n in fresh.reversed.take(5)) {
+        // Percakapannya sedang dibaca: pesan langsung muncul di layar itu.
+        if (openQuestion != null && '${n.data['question_id']}' == '$openQuestion') continue;
         LocalNotificationService.instance.show(
           id: n.id,
           title: n.title,
@@ -131,6 +135,8 @@ class _RealtimeListenerState extends State<RealtimeListener> with WidgetsBinding
   void _reloadAffected(List<AppNotification> fresh) {
     final types = fresh.map((n) => n.type).toSet();
     bool any(Set<String> t) => types.any(t.contains);
+
+    if (any({'question_message'})) context.read<QuestionProvider>().onNewMessage();
 
     if (_role == 'parent') {
       final parent = context.read<ParentProvider>();

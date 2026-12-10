@@ -12,6 +12,7 @@ import '../../../core/widgets/profile_photo_picker.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../notifications/providers/notification_provider.dart';
+import '../../questions/providers/question_provider.dart';
 import '../models/parent_profile.dart';
 import '../providers/parent_provider.dart';
 
@@ -93,9 +94,11 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     final navigator = Navigator.of(context);
     final parent = context.read<ParentProvider>();
     final notifications = context.read<NotificationProvider>();
+    final questions = context.read<QuestionProvider>();
     await context.read<AuthProvider>().logout();
     parent.clear();
     notifications.clear();
+    questions.clear();
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
