@@ -4,13 +4,20 @@
     <!-- Android 13+: izin menampilkan push notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:label="smart_school_mobile"
+        android:label="Smart School"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- Kanal default push FCM; dibuat di MainActivity -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="smart_school" />
+        <!-- Ikon kecil push: harus siluet putih, ikon aplikasi akan tampil sebagai kotak polos -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/brand_blue" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
