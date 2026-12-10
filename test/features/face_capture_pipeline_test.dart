@@ -24,6 +24,12 @@ void main() {
     });
   });
 
+  test('competingFaces mengabaikan orang di latar belakang', () {
+    expect(competingFaces([]), 0);
+    expect(competingFaces([200, 60]), 1);
+    expect(competingFaces([200, 150, 40]), 2);
+  });
+
   test('largestFace memilih area terbesar', () {
     final faces = [(w: 10.0, h: 10.0), (w: 30.0, h: 20.0), (w: 20.0, h: 20.0)];
 

@@ -1,6 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:provider/provider.dart';
@@ -8,23 +9,32 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../face_recognition/face_capture_pipeline.dart';
 import '../../face_recognition/face_embedder.dart';
+import '../../face_recognition/face_math.dart';
 import '../models/admin_student.dart';
 import '../providers/admin_provider.dart';
 import 'camera_frame.dart';
 import 'enrollment_flow.dart';
 import 'enrollment_save_controller.dart';
+import 'enrollment_voice.dart';
 
-/// Pendaftaran wajah terpandu: lurus → kiri → kanan (masing-masing difoto
-/// otomatis), lalu kedip sebagai bukti wajah hidup. Mengembalikan `true`
-/// lewat Navigator.pop bila data wajah tersimpan di server.
+/// Hasil layar pendaftaran bila data wajah tersimpan di server.
+enum EnrollmentResult { saved, savedContinue }
+
+/// Pendaftaran wajah terpandu: lurus, toleh ke satu sisi, lalu sisi sebaliknya.
+/// Semua difoto otomatis dengan petunjuk suara dan getar. Mengembalikan
+/// [EnrollmentResult] lewat Navigator.pop, atau null bila dibatalkan.
 class FaceEnrollmentScreen extends StatefulWidget {
   final AdminStudent student;
   final String className;
+
+  /// Siswa berikutnya yang belum terdaftar; null bila tidak ada.
+  final String? nextStudentName;
 
   const FaceEnrollmentScreen({
     super.key,
     required this.student,
     required this.className,
+    this.nextStudentName,
   });
 
   @override
@@ -33,14 +43,9 @@ class FaceEnrollmentScreen extends StatefulWidget {
 
 class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
     with WidgetsBindingObserver {
-  static const _requiredSamples = 3;
-
-  // Analisis langsung: cepat, dengan peluang mata terbuka untuk cek kedip.
+  // Analisis langsung: hanya butuh posisi dan arah kepala, jadi pilih yang cepat.
   final _streamDetector = FaceDetector(
-    options: FaceDetectorOptions(
-      performanceMode: FaceDetectorMode.fast,
-      enableClassification: true,
-    ),
+    options: FaceDetectorOptions(performanceMode: FaceDetectorMode.fast),
   );
   // Foto sampel: sama persis dengan prototipe yang menghasilkan batas 0,75.
   final _photoDetector = FaceDetector(
@@ -60,7 +65,11 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
   List<CameraDescription> _cameras = const [];
   CameraController? _camera;
   bool _useFront = false; // Admin mengarahkan HP ke siswa: kamera belakang.
-  late EnrollmentFlow _flow = EnrollmentFlow(frontCamera: _useFront);
+  EnrollmentFlow _flow = EnrollmentFlow();
+  FaceReading? _lastReading; // Hanya untuk angka uji di mode debug.
+
+  final _voice = EnrollmentVoice();
+  late VoicePrompter _prompter = VoicePrompter(speak: _voice.say);
 
   String? _fatalError;
   bool _opening = false; // Kamera sedang dibuka (termasuk dialog izin).
@@ -82,6 +91,7 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
     _save
       ..removeListener(_onSaveChanged)
       ..dispose();
+    _voice.stop();
     _camera?.dispose();
     _streamDetector.close();
     _photoDetector.close();
@@ -94,10 +104,10 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
   }
 
   /// Saat aplikasi ke latar belakang, kamera dilepas. Saat kembali, kamera
-  /// dibuka lagi dan alur diulang dari awal (sampel lama dibuang).
+  /// dibuka lagi dan alur lanjut dari langkah terakhir; foto yang sudah ada
+  /// tetap dipakai.
   ///
-  /// Di layar ringkasan, sampel tetap disimpan (admin cukup menekan Simpan);
-  /// kamera dibuka lagi hanya saat admin memilih Ulangi.
+  /// Di layar ringkasan, kamera dibuka lagi hanya saat admin memilih Ulangi.
   ///
   /// Dialog izin kamera juga memicu inactive → resumed. Karena itu kamera
   /// tidak dibuka ulang selama [_opening] (pembukaan pertama masih berjalan).
@@ -115,7 +125,7 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
         !_opening &&
         !_reviewing &&
         _cameras.isNotEmpty) {
-      _restartFlow();
+      _flow.onSampleRejected();
       _openCamera();
     }
   }
@@ -207,13 +217,13 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
     try {
       final faces = await _streamDetector.processImage(input);
       if (!mounted || _takingSample || _reviewing) return;
-      final signal = _flow.onReading(faceReadingFrom(faces, image, description));
-      setState(() {});
+      final reading = faceReadingFrom(faces, image, description);
+      final signal = _flow.onReading(reading);
+      setState(() => _lastReading = reading);
       if (signal == FlowSignal.capture) {
         await _takeSample();
-      } else if (signal == FlowSignal.livenessPassed) {
-        await _stopStream();
-        if (mounted) setState(() => _reviewing = true);
+      } else {
+        _prompter.update(_flow.instruction, _flow.warning);
       }
     } catch (_) {
       // Satu frame gagal dianalisis: lewati, frame berikutnya dicoba lagi.
@@ -241,12 +251,17 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
           _ => 'Wajah tidak terlihat jelas. Coba lagi.',
         });
       } else {
-        _save.addSample(capture.embedding, capture.cropPng);
-        _flow.onSampleAccepted();
-        if (_save.samples.length == _requiredSamples &&
-            !samplesConsistent([for (final s in _save.samples) s.embedding])) {
-          _restartFlow();
-          _toast('Wajah berubah di tengah pendaftaran, ulangi dari awal.');
+        final straight = _save.samples.isEmpty ? null : _save.samples.first.embedding;
+        final accepted = _flow.onSample(
+          similarity: straight == null ? null : cosineSimilarity(straight, capture.embedding),
+        );
+        if (accepted) {
+          _save.addSample(capture.embedding, capture.cropPng);
+          HapticFeedback.mediumImpact();
+          _prompter.update(_flow.instruction, null);
+          if (_flow.step == EnrollmentStep.done) _reviewing = true;
+        } else {
+          _toast('Foto kurang jelas, diambil ulang. Tahan sebentar.');
         }
       }
     } catch (e) {
@@ -262,7 +277,8 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
 
   void _restartFlow() {
     _save.clear();
-    _flow = EnrollmentFlow(frontCamera: _useFront);
+    _flow = EnrollmentFlow();
+    _prompter = VoicePrompter(speak: _voice.say);
   }
 
   Future<void> _switchCamera() async {
@@ -272,7 +288,7 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
     setState(() {
       _camera = null;
       _useFront = !_useFront;
-      _restartFlow();
+      _flow.onSampleRejected();
     });
     await old?.dispose();
     await _openCamera();
@@ -291,12 +307,12 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(EnrollmentResult result) async {
     final ok = await _save.submit();
     if (!mounted) return;
     if (ok) {
       _toast('Wajah ${widget.student.fullName} berhasil didaftarkan.');
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(result);
     } else {
       _toast(context.read<AdminProvider>().errorMessage ?? 'Gagal menyimpan. Coba lagi.');
     }
@@ -362,7 +378,7 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => Navigator.of(context).pop(),
               child: const Text('Kembali'),
             ),
           ],
@@ -385,7 +401,12 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
                       fit: StackFit.expand,
                       children: [
                         CameraPreview(camera),
-                        CustomPaint(painter: _OvalGuidePainter()),
+                        CustomPaint(
+                          painter: _OvalGuidePainter(
+                            _flow.isHolding ? AppColors.successGreen : Colors.white,
+                          ),
+                        ),
+                        if (kDebugMode) _buildDebugReading(),
                         if (_takingSample)
                           const ColoredBox(
                             color: Colors.black38,
@@ -423,7 +444,28 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
     );
   }
 
+  /// Angka mentah ML Kit untuk menyetel [EnrollmentTuning] saat uji di HP.
+  /// Tidak ikut di versi rilis.
+  Widget _buildDebugReading() {
+    final r = _lastReading;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          r == null
+              ? '-'
+              : 'toleh ${r.yaw?.toStringAsFixed(0)}°  dagu ${r.pitch?.toStringAsFixed(0)}°  '
+                    'lebar ${(r.faceWidthRatio * 100).toStringAsFixed(0)}%',
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ),
+    );
+  }
+
   Widget _buildReview() {
+    final next = widget.nextStudentName;
+    final doubtful = _flow.doubtfulSamples;
     return Container(
       color: AppColors.surface,
       width: double.infinity,
@@ -437,9 +479,14 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
             style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textDark),
           ),
           Text(
-            'Pastikan ketiga foto adalah ${widget.student.fullName}.',
+            doubtful.isEmpty
+                ? 'Pastikan ketiga foto adalah ${widget.student.fullName}.'
+                : 'Foto bergaris oranye tampak berbeda. Pastikan itu ${widget.student.fullName}, atau ulangi.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textMuted),
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: doubtful.isEmpty ? AppColors.textMuted : AppColors.warningOrange,
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -450,13 +497,20 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Column(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
+                      Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+                        foregroundDecoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: doubtful.contains(i)
+                              ? Border.all(color: AppColors.warningOrange, width: 3)
+                              : null,
+                        ),
                         child: Image.memory(sample.cropPng, width: 88, height: 88, fit: BoxFit.cover),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        const ['Lurus', 'Kiri', 'Kanan'][i],
+                        const ['Lurus', 'Sisi 1', 'Sisi 2'][i],
                         style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
                       ),
                     ],
@@ -468,16 +522,35 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: _save.isSaving ? null : _submit,
+              onPressed: _save.isSaving
+                  ? null
+                  : () => _submit(next == null ? EnrollmentResult.saved : EnrollmentResult.savedContinue),
               child: _save.isSaving
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_save.canRetry ? 'Coba simpan lagi' : 'Simpan'),
+                  : Text(
+                      _save.canRetry
+                          ? 'Coba simpan lagi'
+                          : next == null
+                              ? 'Simpan'
+                              : 'Simpan, lanjut ke $next',
+                      overflow: TextOverflow.ellipsis,
+                    ),
             ),
           ),
           const SizedBox(height: 8),
+          if (next != null) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: _save.isSaving ? null : () => _submit(EnrollmentResult.saved),
+                child: const Text('Simpan dan selesai'),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton(
+            child: TextButton(
               onPressed: _save.isSaving ? null : _retake,
               child: const Text('Ulangi dari awal'),
             ),
@@ -488,7 +561,7 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
   }
 }
 
-/// Titik progres: lurus, kiri, kanan, kedip.
+/// Titik progres: lurus, sisi pertama, sisi kedua.
 class _StepDots extends StatelessWidget {
   final EnrollmentStep current;
 
@@ -498,9 +571,8 @@ class _StepDots extends StatelessWidget {
   Widget build(BuildContext context) {
     const steps = [
       EnrollmentStep.straight,
-      EnrollmentStep.left,
-      EnrollmentStep.right,
-      EnrollmentStep.blink,
+      EnrollmentStep.firstTurn,
+      EnrollmentStep.secondTurn,
     ];
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -524,8 +596,13 @@ class _StepDots extends StatelessWidget {
   }
 }
 
-/// Bingkai oval di tengah pratinjau sebagai panduan posisi wajah.
+/// Bingkai oval di tengah pratinjau sebagai panduan posisi wajah. Hijau berarti
+/// pose sudah benar dan tinggal ditahan.
 class _OvalGuidePainter extends CustomPainter {
+  final Color color;
+
+  const _OvalGuidePainter(this.color);
+
   @override
   void paint(Canvas canvas, Size size) {
     final oval = Rect.fromCenter(
@@ -541,12 +618,12 @@ class _OvalGuidePainter extends CustomPainter {
     canvas.drawOval(
       oval,
       Paint()
-        ..color = Colors.white
+        ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _OvalGuidePainter oldDelegate) => oldDelegate.color != color;
 }

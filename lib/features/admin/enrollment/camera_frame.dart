@@ -4,6 +4,7 @@ import 'dart:ui' show Size;
 import 'package:camera/camera.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
+import '../../face_recognition/face_capture_pipeline.dart';
 import 'enrollment_flow.dart';
 
 /// Konversi frame image stream kamera ke [InputImage] ML Kit.
@@ -48,11 +49,9 @@ FaceReading faceReadingFrom(List<Face> faces, CameraImage image, CameraDescripti
   final uprightWidth = (sideways ? image.height : image.width).toDouble();
 
   return FaceReading(
-    faceCount: faces.length,
+    faceCount: competingFaces([for (final f in faces) f.boundingBox.width]),
     faceWidthRatio: uprightWidth == 0 ? 0 : face.boundingBox.width / uprightWidth,
     yaw: face.headEulerAngleY,
     pitch: face.headEulerAngleX,
-    leftEyeOpen: face.leftEyeOpenProbability,
-    rightEyeOpen: face.rightEyeOpenProbability,
   );
 }

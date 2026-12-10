@@ -56,6 +56,22 @@ void main() {
     provider = AdminProvider(api: api);
   });
 
+  test('nextUnenrolled melewati yang sudah terdaftar dan berputar ke awal', () async {
+    Map<String, dynamic> student(int id, bool enrolled) =>
+        {'id': id, 'nis': '$id', 'full_name': 'Siswa $id', 'face_enrolled': enrolled};
+    api.getResponse = {
+      'data': [student(1, false), student(2, false), student(3, true), student(4, false)],
+    };
+    await provider.loadStudents(1);
+
+    expect(provider.nextUnenrolled(2)?.id, 4);
+    expect(provider.nextUnenrolled(4)?.id, 1);
+
+    api.getResponse = {'data': [student(1, false), student(2, true)]};
+    await provider.loadStudents(1);
+    expect(provider.nextUnenrolled(1), isNull);
+  });
+
   test('loadClasses mengisi daftar kelas', () async {
     api.getResponse = {
       'status': 'success',

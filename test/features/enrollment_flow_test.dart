@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_school_mobile/features/admin/enrollment/enrollment_flow.dart';
+import 'package:smart_school_mobile/features/admin/enrollment/enrollment_voice.dart';
 
-/// Jam palsu yang bisa dimajukan, supaya syarat "bertahan 0,5 detik" dan
-/// batas waktu kedip bisa dites tanpa menunggu.
+/// Jam palsu yang bisa dimajukan, supaya syarat "bertahan" bisa dites tanpa menunggu.
 class FakeClock {
   DateTime now = DateTime(2026, 11, 27, 9);
   void advance(Duration d) => now = now.add(d);
@@ -13,21 +13,7 @@ FaceReading reading({
   double faceWidthRatio = 0.45,
   double? yaw = 0,
   double? pitch = 0,
-  double? leftEyeOpen = 0.95,
-  double? rightEyeOpen = 0.95,
-}) => FaceReading(
-  faceCount: faceCount,
-  faceWidthRatio: faceWidthRatio,
-  yaw: yaw,
-  pitch: pitch,
-  leftEyeOpen: leftEyeOpen,
-  rightEyeOpen: rightEyeOpen,
-);
-
-/// Yaw yang dianggap menoleh ke kiri / kanan siswa untuk kamera tertentu.
-double leftYaw(bool front) =>
-    isTurnedToStudentLeft(30, frontCamera: front) ? 30 : -30;
-double rightYaw(bool front) => -leftYaw(front);
+}) => FaceReading(faceCount: faceCount, faceWidthRatio: faceWidthRatio, yaw: yaw, pitch: pitch);
 
 void main() {
   late FakeClock clock;
@@ -35,199 +21,200 @@ void main() {
 
   setUp(() {
     clock = FakeClock();
-    flow = EnrollmentFlow(frontCamera: false, now: () => clock.now);
+    flow = EnrollmentFlow(now: () => clock.now);
   });
 
-  /// Tahan pose sampai foto diminta, lalu anggap sampel diterima.
-  void captureStep(FaceReading pose) {
+  /// Tahan pose sampai foto diminta.
+  void holdUntilCapture(FaceReading pose) {
     expect(flow.onReading(pose), FlowSignal.none);
-    clock.advance(EnrollmentTuning.holdDuration);
+    clock.advance(EnrollmentTuning.straightHold);
     expect(flow.onReading(pose), FlowSignal.capture);
-    flow.onSampleAccepted();
   }
 
-  test('pose lurus harus bertahan 500 ms sebelum foto diambil', () {
-    expect(flow.step, EnrollmentStep.straight);
-    expect(flow.onReading(reading()), FlowSignal.none);
+  void captureStep(FaceReading pose, {double? similarity}) {
+    holdUntilCapture(pose);
+    expect(flow.onSample(similarity: similarity), isTrue);
+  }
 
-    clock.advance(const Duration(milliseconds: 499));
-    expect(flow.onReading(reading()), FlowSignal.none);
+  group('lurus', () {
+    test('pose harus bertahan sebelum foto diambil', () {
+      expect(flow.onReading(reading()), FlowSignal.none);
+      clock.advance(const Duration(milliseconds: 399));
+      expect(flow.onReading(reading()), FlowSignal.none);
+      expect(flow.isHolding, isTrue);
 
-    clock.advance(const Duration(milliseconds: 1));
-    expect(flow.onReading(reading()), FlowSignal.capture);
-  });
-
-  test('pose yang terputus mengulang hitungan bertahan', () {
-    flow.onReading(reading());
-    clock.advance(const Duration(milliseconds: 400));
-    flow.onReading(reading(yaw: 20)); // Tidak lurus lagi.
-    clock.advance(const Duration(milliseconds: 200));
-
-    expect(flow.onReading(reading()), FlowSignal.none);
-  });
-
-  test('dua wajah: langkah tidak maju dan ada peringatan', () {
-    flow.onReading(reading(faceCount: 2));
-    clock.advance(const Duration(seconds: 1));
-
-    expect(flow.onReading(reading(faceCount: 2)), FlowSignal.none);
-    expect(flow.warning, 'Pastikan hanya satu wajah di kamera');
-  });
-
-  test('wajah terlalu kecil: minta dekatkan kamera', () {
-    expect(flow.onReading(reading(faceWidthRatio: 0.2)), FlowSignal.none);
-    expect(flow.warning, 'Dekatkan kamera');
-  });
-
-  test('tanpa wajah: peringatan, tidak crash', () {
-    expect(flow.onReading(reading(faceCount: 0)), FlowSignal.none);
-    expect(flow.warning, isNotNull);
-  });
-
-  test('setelah capture, tidak ada capture lagi sampai hasil sampel diketahui', () {
-    flow.onReading(reading());
-    clock.advance(EnrollmentTuning.holdDuration);
-    expect(flow.onReading(reading()), FlowSignal.capture);
-
-    clock.advance(const Duration(seconds: 1));
-    expect(flow.onReading(reading()), FlowSignal.none);
-  });
-
-  test('sampel ditolak: tetap di langkah yang sama dan bisa capture lagi', () {
-    flow.onReading(reading());
-    clock.advance(EnrollmentTuning.holdDuration);
-    flow.onReading(reading());
-
-    flow.onSampleRejected();
-
-    expect(flow.step, EnrollmentStep.straight);
-    flow.onReading(reading());
-    clock.advance(EnrollmentTuning.holdDuration);
-    expect(flow.onReading(reading()), FlowSignal.capture);
-  });
-
-  test('urutan langkah: lurus, kiri, kanan, kedip', () {
-    captureStep(reading());
-    expect(flow.step, EnrollmentStep.left);
-    captureStep(reading(yaw: leftYaw(false)));
-    expect(flow.step, EnrollmentStep.right);
-    captureStep(reading(yaw: rightYaw(false)));
-    expect(flow.step, EnrollmentStep.blink);
-  });
-
-  test('langkah kiri tidak terpicu oleh menoleh ke kanan', () {
-    captureStep(reading());
-
-    flow.onReading(reading(yaw: rightYaw(false)));
-    clock.advance(const Duration(seconds: 1));
-
-    expect(flow.onReading(reading(yaw: rightYaw(false))), FlowSignal.none);
-    expect(flow.step, EnrollmentStep.left);
-  });
-
-  // Yaw ML Kit diukur pada gambar mentah yang tidak dicerminkan (hanya
-  // pratinjau kamera depan yang dicerminkan), jadi tandanya sama di kedua
-  // kamera. Arah sebenarnya tetap wajib dicek di HP.
-  test('arah kiri siswa sama untuk kamera depan dan belakang', () {
-    expect(
-      isTurnedToStudentLeft(30, frontCamera: true),
-      isTurnedToStudentLeft(30, frontCamera: false),
-    );
-    expect(isTurnedToStudentLeft(30, frontCamera: false), isTrue);
-    expect(isTurnedToStudentLeft(-30, frontCamera: false), isFalse);
-    expect(isTurnedToStudentLeft(10, frontCamera: true), isFalse);
-    expect(isTurnedToStudentLeft(10, frontCamera: false), isFalse);
-  });
-
-  group('kedip', () {
-    setUp(() {
-      captureStep(reading());
-      captureStep(reading(yaw: leftYaw(false)));
-      captureStep(reading(yaw: rightYaw(false)));
+      clock.advance(const Duration(milliseconds: 1));
+      expect(flow.onReading(reading()), FlowSignal.capture);
     });
 
-    test('terbuka, tertutup, terbuka dalam 5 detik: lolos', () {
-      expect(flow.onReading(reading()), FlowSignal.none);
+    test('goyang sesaat tidak mengulang hitungan', () {
+      flow.onReading(reading());
       clock.advance(const Duration(milliseconds: 200));
-      expect(
-        flow.onReading(reading(leftEyeOpen: 0.05, rightEyeOpen: 0.1)),
-        FlowSignal.none,
-      );
+      flow.onReading(reading(yaw: 20));
       clock.advance(const Duration(milliseconds: 200));
 
-      expect(flow.onReading(reading()), FlowSignal.livenessPassed);
-      expect(flow.step, EnrollmentStep.done);
+      expect(flow.onReading(reading()), FlowSignal.capture);
     });
 
-    test('satu mata saja yang menutup tidak dihitung kedip', () {
+    test('pose yang benar-benar terputus mengulang hitungan', () {
       flow.onReading(reading());
-      flow.onReading(reading(leftEyeOpen: 0.05, rightEyeOpen: 0.9));
-
-      expect(flow.onReading(reading()), FlowSignal.none);
-      expect(flow.step, EnrollmentStep.blink);
-    });
-
-    test('mata tertutup lebih dari 5 detik: deteksi kedip diulang', () {
-      flow.onReading(reading());
-      flow.onReading(reading(leftEyeOpen: 0.05, rightEyeOpen: 0.05));
-      clock.advance(const Duration(seconds: 6));
-
-      expect(flow.onReading(reading()), FlowSignal.none);
-      expect(flow.step, EnrollmentStep.blink);
-
-      // Kedip normal setelahnya tetap bisa lolos.
-      flow.onReading(reading(leftEyeOpen: 0.05, rightEyeOpen: 0.05));
       clock.advance(const Duration(milliseconds: 300));
-      expect(flow.onReading(reading()), FlowSignal.livenessPassed);
-    });
-
-    test('mata sudah tertutup sejak awal tidak langsung lolos', () {
-      flow.onReading(reading(leftEyeOpen: 0.05, rightEyeOpen: 0.05));
+      flow.onReading(reading(yaw: 30));
+      clock.advance(const Duration(milliseconds: 200));
 
       expect(flow.onReading(reading()), FlowSignal.none);
     });
-  });
 
-  test('nilai null dari ML Kit: tidak maju, tidak crash', () {
-    expect(flow.onReading(reading(yaw: null)), FlowSignal.none);
-    clock.advance(const Duration(seconds: 1));
-    expect(flow.onReading(reading(pitch: null)), FlowSignal.none);
-    expect(
-      flow.onReading(reading(leftEyeOpen: null, rightEyeOpen: null)),
-      isA<FlowSignal>(),
-    );
-  });
-
-  test('lebih dari 20 detik di satu langkah: petunjuk soal cahaya', () {
-    flow.onReading(reading(yaw: 40));
-    clock.advance(const Duration(seconds: 21));
-    flow.onReading(reading(yaw: 40));
-
-    expect(flow.warning, contains('cahaya'));
-  });
-
-  test('restart kembali ke langkah lurus', () {
-    captureStep(reading());
-    flow.restart();
-
-    expect(flow.step, EnrollmentStep.straight);
-  });
-
-  group('samplesConsistent', () {
-    test('tiga sampel identik: konsisten', () {
-      final v = [1.0, 0.0, 0.0];
-      expect(samplesConsistent([v, v, v]), isTrue);
+    test('HP sejajar wajah dengan kepala agak menunduk tetap diterima', () {
+      captureStep(reading(pitch: -22));
+      expect(flow.step, EnrollmentStep.firstTurn);
     });
 
-    test('satu sampel tegak lurus terhadap sampel lurus: tidak konsisten', () {
-      expect(
-        samplesConsistent([
-          [1.0, 0.0, 0.0],
-          [0.9, 0.1, 0.0],
-          [0.0, 1.0, 0.0],
-        ]),
-        isFalse,
-      );
+    test('terlalu menunduk: ada petunjuk, lalu batas dilonggarkan supaya tidak macet', () {
+      flow.onReading(reading(pitch: -35));
+      clock.advance(const Duration(seconds: 3));
+      flow.onReading(reading(pitch: -35));
+      expect(flow.warning, 'Angkat dagu sedikit');
+
+      clock.advance(const Duration(seconds: 3));
+      holdUntilCapture(reading(pitch: -35));
+    });
+
+    test('mendongak memberi petunjuk sebaliknya', () {
+      clock.advance(const Duration(seconds: 3));
+      flow.onReading(reading(pitch: 40));
+      expect(flow.warning, 'Turunkan dagu sedikit');
+    });
+  });
+
+  group('menoleh', () {
+    for (final side in [1, -1]) {
+      test('sisi mana pun boleh lebih dulu (arah $side)', () {
+        captureStep(reading());
+        captureStep(reading(yaw: 18.0 * side));
+        expect(flow.step, EnrollmentStep.secondTurn);
+        captureStep(reading(yaw: -18.0 * side));
+        expect(flow.step, EnrollmentStep.done);
+      });
+    }
+
+    test('sisi yang sama tidak dihitung dua kali', () {
+      captureStep(reading());
+      captureStep(reading(yaw: 20));
+
+      clock.advance(const Duration(seconds: 3));
+      flow.onReading(reading(yaw: 20));
+      clock.advance(const Duration(seconds: 1));
+
+      expect(flow.onReading(reading(yaw: 20)), FlowSignal.none);
+      expect(flow.warning, 'Toleh ke sisi sebaliknya');
+    });
+
+    test('dihitung dari posisi lurus siswa, bukan dari nol kamera', () {
+      captureStep(reading(yaw: 10));
+
+      flow.onReading(reading(yaw: 20)); // Baru menoleh 10 derajat.
+      clock.advance(const Duration(seconds: 1));
+      expect(flow.onReading(reading(yaw: 20)), FlowSignal.none);
+
+      captureStep(reading(yaw: -6)); // Menoleh 16 derajat.
+    });
+
+    test('terlalu jauh: minta kembali, tidak difoto', () {
+      captureStep(reading());
+      flow.onReading(reading(yaw: 55));
+      clock.advance(const Duration(seconds: 1));
+
+      expect(flow.onReading(reading(yaw: 55)), FlowSignal.none);
+      expect(flow.warning, 'Terlalu jauh, kembali sedikit');
+    });
+  });
+
+  group('masalah kamera', () {
+    test('dua wajah, wajah kecil, dan tanpa wajah langsung diberi tahu', () {
+      flow.onReading(reading(faceCount: 2));
+      expect(flow.warning, 'Pastikan hanya satu wajah di kamera');
+      flow.onReading(reading(faceWidthRatio: 0.2));
+      expect(flow.warning, 'Dekatkan kamera');
+      flow.onReading(reading(faceCount: 0));
+      expect(flow.warning, 'Arahkan kamera ke wajah siswa');
+      flow.onReading(reading(yaw: null));
+      expect(flow.warning, 'Arahkan kamera ke wajah siswa');
+      expect(flow.step, EnrollmentStep.straight);
+    });
+
+    test('terlalu lama di satu langkah: petunjuk soal cahaya', () {
+      clock.advance(const Duration(seconds: 16));
+      flow.onReading(reading(yaw: 40));
+
+      expect(flow.warning, contains('cahaya'));
+    });
+  });
+
+  group('hasil foto', () {
+    test('tidak ada permintaan foto baru sebelum hasilnya diketahui', () {
+      holdUntilCapture(reading());
+      clock.advance(const Duration(seconds: 1));
+      expect(flow.onReading(reading()), FlowSignal.none);
+    });
+
+    test('foto gagal: hanya langkah itu yang diulang', () {
+      captureStep(reading());
+      holdUntilCapture(reading(yaw: 20));
+      flow.onSampleRejected();
+
+      expect(flow.step, EnrollmentStep.firstTurn);
+      captureStep(reading(yaw: 20), similarity: 0.6);
+    });
+
+    test('foto kurang mirip diulang dua kali, lalu diterima dengan tanda', () {
+      captureStep(reading());
+      for (var i = 0; i < EnrollmentTuning.maxSampleRetries; i++) {
+        holdUntilCapture(reading(yaw: 20));
+        expect(flow.onSample(similarity: 0.1), isFalse);
+        expect(flow.step, EnrollmentStep.firstTurn);
+      }
+      captureStep(reading(yaw: 20), similarity: 0.1);
+
+      expect(flow.step, EnrollmentStep.secondTurn);
+      expect(flow.doubtfulSamples, {1});
+
+      captureStep(reading(yaw: -20), similarity: 0.6);
+      expect(flow.doubtfulSamples, {1});
+    });
+  });
+
+  group('suara', () {
+    late List<String> spoken;
+    late VoicePrompter prompter;
+
+    setUp(() {
+      spoken = [];
+      prompter = VoicePrompter(speak: spoken.add, now: () => clock.now);
+    });
+
+    test('instruksi diucapkan sekali per langkah', () {
+      prompter.update('Lihat lurus ke kamera', null);
+      prompter.update('Lihat lurus ke kamera', null);
+      prompter.update('Toleh pelan ke samping', null);
+
+      expect(spoken, ['Lihat lurus ke kamera', 'Toleh pelan ke samping']);
+    });
+
+    test('petunjuk diberi jeda dan tidak diulang terus', () {
+      prompter.update('Lurus', 'Dekatkan kamera');
+      prompter.update('Lurus', 'Dekatkan kamera');
+      expect(spoken, ['Lurus']);
+
+      clock.advance(const Duration(seconds: 3));
+      prompter.update('Lurus', 'Dekatkan kamera');
+      clock.advance(const Duration(seconds: 3));
+      prompter.update('Lurus', 'Dekatkan kamera');
+      expect(spoken, ['Lurus', 'Dekatkan kamera']);
+
+      clock.advance(const Duration(seconds: 4));
+      prompter.update('Lurus', 'Dekatkan kamera');
+      expect(spoken, hasLength(3));
     });
   });
 }
