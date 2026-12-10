@@ -42,6 +42,13 @@ class ApiConstants {
   static const String studentGrades = '/parent/student-grades';
   static const String attendanceRecap = '/parent/attendance-recap';
   static const String parentSchedules = '/parent/schedules';
+  static const String parentTeachers = '/parent/teachers';
+
+  // Tanya Guru (guru & wali)
+  static const String questions = '/questions';
+  static String question(int id) => '/questions/$id';
+  static String questionMessages(int id) => '/questions/$id/messages';
+  static String questionClose(int id) => '/questions/$id/close';
 
   // 4. Notifikasi (guru & wali)
   static const String notifications = '/notifications';

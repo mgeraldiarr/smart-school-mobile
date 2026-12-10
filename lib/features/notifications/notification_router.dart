@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
+import '../questions/screens/question_thread_screen.dart';
+
 /// Tab tujuan saat notifikasi diketuk. Nama mengikuti isi layar, bukan
 /// posisi tab, karena urutan tab guru dan wali berbeda.
-enum NotificationDestination { attendance, schedule, grades, profile }
+enum NotificationDestination { attendance, schedule, grades, profile, question }
 
 /// Permintaan membuka tujuan notifikasi. [studentId] diisi untuk wali dengan
 /// beberapa anak, agar anak yang bersangkutan ikut dipilih.
@@ -11,7 +13,10 @@ class NotificationOpen {
   final NotificationDestination destination;
   final int? studentId;
 
-  const NotificationOpen(this.destination, {this.studentId});
+  /// Percakapan Tanya Guru yang dibuka; hanya untuk [NotificationDestination.question].
+  final int? questionId;
+
+  const NotificationOpen(this.destination, {this.studentId, this.questionId});
 }
 
 /// Penghubung antara notifikasi (pusat notifikasi, pop-up, push FCM) dan
@@ -36,10 +41,17 @@ class NotificationRouter {
       'substitute_assigned' ||
       'teacher_substituted' => NotificationDestination.schedule,
       'homeroom_assigned' => NotificationDestination.profile,
+      'question_message' => NotificationDestination.question,
       _ => null,
     };
     if (destination == null) return null;
-    return NotificationOpen(destination, studentId: int.tryParse('${data['student_id'] ?? ''}'));
+    final questionId = int.tryParse('${data['question_id'] ?? ''}');
+    if (destination == NotificationDestination.question && questionId == null) return null;
+    return NotificationOpen(
+      destination,
+      studentId: int.tryParse('${data['student_id'] ?? ''}'),
+      questionId: questionId,
+    );
   }
 
   /// Minta kerangka tab membuka tujuan notifikasi ini. Mengembalikan false
@@ -69,6 +81,9 @@ mixin NotificationTabs<T extends StatefulWidget> on State<T> {
   /// Pindah ke tab [index].
   void selectTab(int index);
 
+  /// Buka percakapan Tanya Guru di atas kerangka tab.
+  void openQuestion(int id) => Navigator.of(context).push(QuestionThreadScreen.route(id));
+
   /// Tambahan per peran, mis. wali memilih anak yang bersangkutan.
   void onNotificationOpen(NotificationOpen request) {}
 
@@ -90,10 +105,12 @@ mixin NotificationTabs<T extends StatefulWidget> on State<T> {
     if (!mounted || NotificationRouter.pending.value == null) return;
     final request = NotificationRouter.take()!;
     final tab = tabFor(request.destination);
-    if (tab == null) return;
+    final questionId = request.questionId;
+    if (tab == null && questionId == null) return;
     final self = ModalRoute.of(context);
     Navigator.of(context).popUntil((route) => route == self || self == null);
     onNotificationOpen(request);
-    selectTab(tab);
+    if (tab != null) selectTab(tab);
+    if (questionId != null) openQuestion(questionId);
   }
 }

@@ -8,6 +8,8 @@ import '../../attendance/models/attendance_session.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../notifications/widgets/unread_badge.dart';
+import '../../questions/providers/question_provider.dart';
+import '../../questions/widgets/question_entry_card.dart';
 import '../../teacher/models/student_grade.dart' show GradePredicate, formatScore;
 import '../models/child_data.dart';
 import '../models/parent_profile.dart';
@@ -54,6 +56,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
     await Future.wait([
       context.read<ParentProvider>().loadDashboard(),
       context.read<NotificationProvider>().refresh(),
+      context.read<QuestionProvider>().refresh(),
     ]);
   }
 
@@ -136,6 +139,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  const QuestionEntryCard(teacher: false),
                   const SizedBox(height: 24),
                   _titleWithAction(
                     'Mata Pelajaran Selanjutnya',

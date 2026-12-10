@@ -11,6 +11,7 @@ enum NotificationKind {
   schedule(Icons.calendar_today_outlined, AppColors.brandBlue, AppColors.brandTint),
   homeroom(Icons.groups_outlined, AppColors.violet, AppColors.violetTint),
   substitute(Icons.swap_horiz_rounded, AppColors.warningText, AppColors.warningTint),
+  question(Icons.forum_outlined, AppColors.brandBlue, AppColors.brandTint),
   info(Icons.info_outline_rounded, AppColors.warningText, AppColors.warningTint);
 
   final IconData icon;
@@ -26,6 +27,7 @@ enum NotificationKind {
     'schedule_changed' || 'schedule_exception' => schedule,
     'homeroom_assigned' => homeroom,
     'substitute_assigned' || 'teacher_substituted' => substitute,
+    'question_message' => question,
     _ => info,
   };
 }
