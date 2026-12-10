@@ -327,32 +327,46 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> with Widg
                 Text('Kelas $className • NIS $nis', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
                 if (homeroom != null)
                   Text('Wali kelas: $homeroom', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
-                if (onSwitch != null)
-                  InkWell(
-                    onTap: onSwitch,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.swap_horiz_rounded, size: 16, color: AppColors.brandBlue),
-                          const SizedBox(width: 4),
-                          Text('Ganti anak',
-                              style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brandBlue)),
-                        ],
-                      ),
+                // Di baris sendiri dan boleh turun baris, supaya nama tidak
+                // terjepit di HP kecil atau saat huruf HP diperbesar.
+                if (liveStatus != null || onSwitch != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (liveStatus != null)
+                          _chip(
+                            present ? 'Hadir' : liveStatus,
+                            present ? AttendanceStatus.hadir.color : AppColors.textMuted,
+                          ),
+                        if (onSwitch != null)
+                          InkWell(
+                            onTap: onSwitch,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.swap_horiz_rounded, size: 16, color: AppColors.brandBlue),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text('Ganti anak',
+                                        style: GoogleFonts.poppins(
+                                            fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brandBlue)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
               ],
             ),
           ),
-          if (liveStatus != null) ...[
-            const SizedBox(width: 8),
-            _chip(
-              present ? 'Hadir' : liveStatus,
-              present ? AttendanceStatus.hadir.color : AppColors.textMuted,
-            ),
-          ],
         ],
       ),
     );

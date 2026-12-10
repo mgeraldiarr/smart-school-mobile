@@ -35,7 +35,13 @@ class FaceIdentification {
   final GalleryStudent? student;
   final double similarity;
 
-  const FaceIdentification(this.student, this.similarity);
+  /// Semua siswa yang melewati batas, paling mirip dulu. Lebih dari satu
+  /// berarti wajahnya tidak bisa dibedakan (misal kembar): guru yang memilih.
+  final List<({GalleryStudent student, double similarity})> candidates;
+
+  const FaceIdentification(this.student, this.similarity, {this.candidates = const []});
+
+  bool get isAmbiguous => candidates.length > 1;
 }
 
 /// Respons GET /teacher/attendance/face-embeddings?schedule_id=.
@@ -70,10 +76,11 @@ class FaceGallery {
       for (final s in students) '${s.id}': s.embeddings,
     });
     if (ranked.isEmpty) return const FaceIdentification(null, 0);
-    final best = ranked.first;
-    final student = best.similarity >= threshold
-        ? students.firstWhere((s) => '${s.id}' == best.personId)
-        : null;
-    return FaceIdentification(student, best.similarity);
+    final candidates = [
+      for (final match in ranked)
+        if (match.similarity >= threshold)
+          (student: students.firstWhere((s) => '${s.id}' == match.personId), similarity: match.similarity),
+    ];
+    return FaceIdentification(candidates.firstOrNull?.student, ranked.first.similarity, candidates: candidates);
   }
 }

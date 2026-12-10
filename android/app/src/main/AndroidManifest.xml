@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wajib untuk versi rilis; versi debug mendapatkannya dari manifest debug. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13+: izin menampilkan push notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application

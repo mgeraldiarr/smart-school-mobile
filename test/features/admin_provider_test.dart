@@ -12,6 +12,7 @@ class FakeApi extends ApiService {
   final posts = <String, dynamic>{};
   Object? getResponse;
   DioException? getError;
+  DioException? postError;
   Completer<void>? postGate;
 
   Response<dynamic> _ok(String path, Object? data, [int status = 200]) =>
@@ -38,6 +39,7 @@ class FakeApi extends ApiService {
   }) async {
     posts[path] = data;
     await postGate?.future;
+    if (postError != null) throw postError!;
     return _ok(path, {'status': 'success'}, 201);
   }
 
@@ -156,6 +158,34 @@ void main() {
     expect(body['model_version'], 'mobilefacenet-v1');
     expect(body['liveness_passed'], isTrue);
     expect((body['embeddings'] as List).length, 3);
+  });
+
+  test('wajah mirip siswa lain: tidak tersimpan sampai admin memastikan', () async {
+    final options = RequestOptions(path: '/admin/students/21/face-enrollment');
+    api.postError = DioException(
+      requestOptions: options,
+      response: Response(
+        requestOptions: options,
+        statusCode: 409,
+        data: {
+          'message': 'Wajah ini mirip dengan Budi Santoso (8-A). Data belum disimpan.',
+          'data': {
+            'matches': [
+              {'student_id': 4, 'name': 'Budi Santoso', 'class': '8-A', 'similarity': 0.9312},
+            ],
+          },
+        },
+      ),
+    );
+
+    expect(await provider.enroll(21, _samples()), isFalse);
+    expect(provider.duplicates.single.label, 'Budi Santoso (8-A), kemiripan 93%');
+    expect((api.posts[options.path] as Map).containsKey('allow_duplicate'), isFalse);
+
+    api.postError = null;
+    expect(await provider.enroll(21, _samples(), allowDuplicate: true), isTrue);
+    expect((api.posts[options.path] as Map)['allow_duplicate'], isTrue);
+    expect(provider.duplicates, isEmpty);
   });
 
   test('enroll ditekan dua kali bersamaan: hanya satu request', () async {

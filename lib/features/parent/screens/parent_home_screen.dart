@@ -146,12 +146,16 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> with NotificationTa
             child: Icon(isActive ? activeIcon : icon, color: color, size: 22),
           ),
           const SizedBox(height: 3),
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: 10,
-              fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-              color: color,
+          // Lima tab: di HP sempit label dikecilkan, bukan dipecah dua baris.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
             ),
           ),
         ],

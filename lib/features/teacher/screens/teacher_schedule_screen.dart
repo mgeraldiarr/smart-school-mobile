@@ -260,7 +260,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                     decoration: const BoxDecoration(color: AppColors.brandBlue, shape: BoxShape.circle),
                   ),
                   if (index < lessons.length - 1)
-                    Container(width: 2, height: lesson.isCancelled ? 92 : 75, color: AppColors.brandBorder),
+                    Container(width: 2, height: lesson.isCancelled ? 120 : 100, color: AppColors.brandBorder),
                 ],
               ),
               const SizedBox(width: 12),
@@ -295,6 +295,18 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                             ),
                             const SizedBox(height: 2),
                             Text('Kelas ${lesson.className}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: status.color.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                status.label,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: status.color),
+                              ),
+                            ),
                             if (lesson.cancellation case final c?) ...[
                               const SizedBox(height: 4),
                               Text(
@@ -305,17 +317,6 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                               ),
                             ],
                           ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: status.color.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          status.label,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: status.color),
                         ),
                       ),
                     ],

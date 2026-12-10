@@ -11,6 +11,7 @@ import '../../face_recognition/face_capture_pipeline.dart';
 import '../../face_recognition/face_embedder.dart';
 import '../../face_recognition/face_math.dart';
 import '../models/admin_student.dart';
+import '../models/face_duplicate.dart';
 import '../providers/admin_provider.dart';
 import 'camera_frame.dart';
 import 'enrollment_flow.dart';
@@ -56,9 +57,13 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
   );
 
   late final EnrollmentSaveController _save = EnrollmentSaveController(
-    save: (embeddings) =>
-        context.read<AdminProvider>().enroll(widget.student.id, embeddings),
+    save: (embeddings) => context.read<AdminProvider>().enroll(
+      widget.student.id,
+      embeddings,
+      allowDuplicate: _allowDuplicate,
+    ),
   );
+  bool _allowDuplicate = false; // Hanya untuk satu kali kirim setelah dikonfirmasi.
 
   FaceEmbedder? _embedder;
   FaceCapturePipeline? _pipeline;
@@ -308,14 +313,43 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen>
   }
 
   Future<void> _submit(EnrollmentResult result) async {
-    final ok = await _save.submit();
+    var ok = await _save.submit();
     if (!mounted) return;
+    final duplicates = context.read<AdminProvider>().duplicates;
+    if (!ok && duplicates.isNotEmpty) {
+      if (!await _confirmDifferentPerson(duplicates) || !mounted) return;
+      _allowDuplicate = true;
+      ok = await _save.submit();
+      _allowDuplicate = false;
+      if (!mounted) return;
+    }
     if (ok) {
       _toast('Wajah ${widget.student.fullName} berhasil didaftarkan.');
       Navigator.of(context).pop(result);
     } else {
       _toast(context.read<AdminProvider>().errorMessage ?? 'Gagal menyimpan. Coba lagi.');
     }
+  }
+
+  /// Wajah mirip siswa lain: biasanya salah siswa, kecuali anak kembar.
+  Future<bool> _confirmDifferentPerson(List<FaceDuplicate> duplicates) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Wajah mirip siswa lain'),
+        content: Text(
+          '${duplicates.take(3).map((d) => '• ${d.label}').join('\n')}\n\n'
+          'Data belum disimpan. Pastikan yang difoto adalah ${widget.student.fullName}. '
+          'Simpan hanya bila memang orang berbeda, misalnya anak kembar.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Orang berbeda, simpan')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Periksa lagi')),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   void _toast(String message) {
