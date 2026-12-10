@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/notifications/models/app_notification.dart';
+import '../../features/notifications/notification_router.dart';
 import '../../features/notifications/providers/notification_provider.dart';
 import '../../features/parent/providers/parent_provider.dart';
 import '../../features/teacher/providers/teacher_provider.dart';
@@ -15,7 +18,8 @@ import '../services/push_service.dart';
 /// - selama aplikasi dibuka, notifikasi baru dicek tiap [interval], seketika
 ///   saat push FCM masuk, dan saat aplikasi kembali dibuka;
 /// - notifikasi baru tampil sebagai pop-up sistem (heads-up);
-/// - layar yang terkait (presensi, nilai, jadwal) dimuat ulang diam-diam.
+/// - layar yang terkait (presensi, nilai, jadwal) dimuat ulang diam-diam;
+/// - pop-up atau push yang diketuk membuka tab terkait ([NotificationRouter]).
 ///
 /// Saat aplikasi tertutup, pop-up datang dari push FCM (butuh Firebase).
 class RealtimeListener extends StatefulWidget {
@@ -44,8 +48,10 @@ class _RealtimeListenerState extends State<RealtimeListener> with WidgetsBinding
     final push = PushService.instance;
     _subs
       ..add(push.foregroundMessages.listen((_) => _sync()))
-      ..add(push.openedMessages.listen((_) => _sync(popup: false)));
-    LocalNotificationService.instance.init();
+      ..add(push.openedMessages.listen(_openPush));
+    LocalNotificationService.instance.init(onTap: _openPopup);
+    final initial = push.takeInitialMessage();
+    if (initial != null) _openPush(initial);
     _timer = Timer.periodic(widget.interval, (_) => _sync());
   }
 
@@ -80,10 +86,43 @@ class _RealtimeListenerState extends State<RealtimeListener> with WidgetsBinding
     if (popup) {
       // Paling lama dulu, supaya urutan di laci notifikasi benar.
       for (final n in fresh.reversed.take(5)) {
-        LocalNotificationService.instance.show(id: n.id, title: n.title, body: n.body);
+        LocalNotificationService.instance.show(
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          payload: jsonEncode({'id': n.id, 'type': n.type, 'data': n.data}),
+        );
       }
     }
     _reloadAffected(fresh);
+  }
+
+  /// Push FCM diketuk: buka tab terkait, lalu tandai dibaca setelah daftar terbaru masuk.
+  Future<void> _openPush(RemoteMessage message) async {
+    final data = Map<String, dynamic>.from(message.data);
+    await _openAndMarkRead(int.tryParse('${data['notification_id'] ?? ''}'), '${data['type'] ?? ''}', data);
+  }
+
+  /// Pop-up lokal diketuk. Payload dibuat di [_sync].
+  void _openPopup(String? payload) {
+    if (payload == null) return;
+    try {
+      final json = jsonDecode(payload) as Map<String, dynamic>;
+      _openAndMarkRead(
+        (json['id'] as num?)?.toInt(),
+        json['type']?.toString() ?? '',
+        Map<String, dynamic>.from(json['data'] as Map? ?? const {}),
+      );
+    } catch (_) {
+      // Payload rusak: abaikan, pengguna tetap bisa membuka pusat notifikasi.
+    }
+  }
+
+  Future<void> _openAndMarkRead(int? id, String type, Map<String, dynamic> data) async {
+    NotificationRouter.open(type, data);
+    await _sync(popup: false);
+    if (!mounted || id == null) return;
+    await context.read<NotificationProvider>().markReadById(id);
   }
 
   /// Muat ulang data layar sesuai jenis notifikasi baru (tanpa spinner penuh).

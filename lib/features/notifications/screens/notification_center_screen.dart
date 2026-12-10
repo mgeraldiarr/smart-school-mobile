@@ -5,10 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../models/app_notification.dart';
+import '../notification_router.dart';
 import '../providers/notification_provider.dart';
 
 /// Pusat notifikasi guru dan wali murid (GET /notifications). Isinya dibuat
 /// server saat ada kejadian nyata: presensi, nilai, jadwal, wali kelas.
+///
+/// Ketuk = tandai dibaca lalu buka tab terkait (lewat [NotificationRouter]).
+/// Geser ke kiri = hapus. Server menghapus otomatis setelah 30 hari.
 class NotificationCenterScreen extends StatefulWidget {
   const NotificationCenterScreen({super.key});
 
@@ -38,6 +42,40 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
   Future<void> _markAll(NotificationProvider p) async {
     await p.markAllRead();
+    _showError(p);
+  }
+
+  void _open(NotificationProvider p, AppNotification n) {
+    p.markRead(n);
+    // Kerangka tab menutup layar ini lalu pindah ke tab tujuan.
+    NotificationRouter.open(n.type, n.data);
+  }
+
+  Future<void> _remove(NotificationProvider p, AppNotification n) async {
+    if (!await p.remove(n)) _showError(p);
+  }
+
+  Future<void> _removeRead(NotificationProvider p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus notifikasi?'),
+        content: const Text('Semua notifikasi yang sudah dibaca akan dihapus. Yang belum dibaca tetap ada.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFC62828)),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (!await p.removeRead()) _showError(p);
+  }
+
+  void _showError(NotificationProvider p) {
     if (!mounted || p.errorMessage == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(p.errorMessage!), behavior: SnackBarBehavior.floating),
@@ -102,9 +140,19 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
           ..add(const SizedBox(height: 12));
         group = label;
       }
-      widgets
-        ..add(_NotificationCard(item: n, time: DateFormat('HH.mm').format(local), onTap: () => p.markRead(n)))
-        ..add(const SizedBox(height: 14));
+      widgets.add(
+        Padding(
+          key: ValueKey(n.id),
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Dismissible(
+            key: ValueKey('dismiss-${n.id}'),
+            direction: DismissDirection.endToStart,
+            background: const _DeleteBackground(),
+            onDismissed: (_) => _remove(p, n),
+            child: _NotificationCard(item: n, time: DateFormat('HH.mm').format(local), onTap: () => _open(p, n)),
+          ),
+        ),
+      );
     }
     if (p.isLoadingMore) {
       widgets.add(const Padding(
@@ -163,6 +211,13 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                   ],
                 ),
               ),
+              IconButton(
+                onPressed: p.hasRead ? () => _removeRead(p) : null,
+                tooltip: 'Hapus yang sudah dibaca',
+                icon: const Icon(Icons.delete_sweep_outlined),
+                color: AppColors.textMuted,
+                visualDensity: VisualDensity.compact,
+              ),
               TextButton(
                 onPressed: unread > 0 ? () => _markAll(p) : null,
                 style: TextButton.styleFrom(
@@ -211,6 +266,25 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
           const SizedBox(height: 12),
           FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
         ],
+      ],
+    ),
+  );
+}
+
+class _DeleteBackground extends StatelessWidget {
+  const _DeleteBackground();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    alignment: Alignment.centerRight,
+    padding: const EdgeInsets.only(right: 24),
+    decoration: BoxDecoration(color: const Color(0xFFFDE7E7), borderRadius: BorderRadius.circular(18)),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Hapus', style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
+        SizedBox(width: 8),
+        Icon(Icons.delete_outline_rounded, color: Color(0xFFC62828)),
       ],
     ),
   );

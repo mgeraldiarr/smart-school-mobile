@@ -36,8 +36,18 @@ class PushService {
   /// Pesan yang datang saat aplikasi sedang dibuka (sistem tidak menampilkannya).
   Stream<RemoteMessage> get foregroundMessages => _foreground.stream;
 
-  /// Pengguna mengetuk notifikasi di HP sehingga aplikasi terbuka.
+  /// Pengguna mengetuk notifikasi di HP sehingga aplikasi kembali dari latar belakang.
   Stream<RemoteMessage> get openedMessages => _opened.stream;
+
+  RemoteMessage? _initial;
+
+  /// Push yang diketuk saat aplikasi tertutup sehingga aplikasi dijalankan.
+  /// Hanya dikembalikan sekali.
+  RemoteMessage? takeInitialMessage() {
+    final message = _initial;
+    _initial = null;
+    return message;
+  }
 
   /// Dipanggil sekali di `main()`. Gagal (belum ada konfigurasi Firebase) = push mati.
   Future<void> init() async {
@@ -51,8 +61,8 @@ class PushService {
     }
     FirebaseMessaging.onMessage.listen(_foreground.add);
     FirebaseMessaging.onMessageOpenedApp.listen(_opened.add);
-    final initial = await FirebaseMessaging.instance.getInitialMessage();
-    if (initial != null) scheduleMicrotask(() => _opened.add(initial));
+    // Disimpan, bukan dikirim ke stream: saat ini belum ada widget yang mendengarkan.
+    _initial = await FirebaseMessaging.instance.getInitialMessage();
   }
 
   /// Meminta izin notifikasi lalu mendaftarkan token HP ini ke akun yang login.

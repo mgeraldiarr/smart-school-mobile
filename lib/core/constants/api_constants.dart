@@ -47,6 +47,7 @@ class ApiConstants {
   static const String notifications = '/notifications';
   static const String notificationsReadAll = '/notifications/read-all';
   static String notificationRead(int id) => '/notifications/$id/read';
+  static String notification(int id) => '/notifications/$id';
 
   // 5. Admin di aplikasi (hanya pendaftaran wajah)
   static const String adminClasses = '/admin/classes';

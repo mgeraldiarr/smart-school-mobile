@@ -108,6 +108,68 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tandai dibaca berdasarkan id (dari push yang diketuk). Diabaikan bila
+  /// notifikasinya belum ada di daftar.
+  Future<void> markReadById(int id) async {
+    for (final n in _items) {
+      if (n.id == id) return markRead(n);
+    }
+  }
+
+  /// Hapus satu notifikasi. Langsung hilang dari daftar; dikembalikan bila
+  /// server gagal. Mengembalikan false bila gagal ([errorMessage] terisi).
+  Future<bool> remove(AppNotification notification) async {
+    final index = _items.indexOf(notification);
+    if (index < 0) return true;
+    _items.removeAt(index);
+    if (notification.isUnread) _unreadCount = (_unreadCount - 1).clamp(0, 1 << 30);
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final response = await _api.delete(ApiConstants.notification(notification.id));
+      _unreadCount = _countFrom(response) ?? _unreadCount;
+      notifyListeners();
+      return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return true; // Sudah terhapus di server.
+      _restore(index, notification);
+      _errorMessage = _messageOf(e) ?? 'Gagal menghapus notifikasi. Coba lagi.';
+    } catch (_) {
+      _restore(index, notification);
+      _errorMessage = 'Gagal menghapus notifikasi. Coba lagi.';
+    }
+    notifyListeners();
+    return false;
+  }
+
+  bool get hasRead => _items.any((n) => !n.isUnread);
+
+  /// Hapus semua yang sudah dibaca (yang belum dibaca tetap ada), lalu muat
+  /// ulang halaman 1 agar halaman berikutnya tidak ada yang terlewat.
+  Future<bool> removeRead() async {
+    _errorMessage = null;
+    try {
+      await _api.delete(ApiConstants.notifications);
+    } on DioException catch (e) {
+      _errorMessage = _messageOf(e) ?? 'Gagal menghapus notifikasi. Coba lagi.';
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _errorMessage = 'Gagal menghapus notifikasi. Coba lagi.';
+      notifyListeners();
+      return false;
+    }
+    _items.removeWhere((n) => !n.isUnread);
+    notifyListeners();
+    await refresh();
+    return true;
+  }
+
+  void _restore(int index, AppNotification notification) {
+    _items.insert(index.clamp(0, _items.length), notification);
+    if (notification.isUnread) _unreadCount++;
+  }
+
   /// Cek diam-diam (tanpa spinner) apakah ada notifikasi baru di halaman 1.
   /// Yang baru disisipkan di atas daftar dan dikembalikan agar pemanggil bisa
   /// menampilkan pemberitahuan dan memuat ulang layar terkait.
