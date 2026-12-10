@@ -372,7 +372,7 @@ class _LoginScreenState extends State<LoginScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [AppColors.headerTint, Color(0xFFF5F9FE)],
+                colors: [AppColors.headerTint, AppColors.pageBackground],
               ),
             ),
             child: Stack(

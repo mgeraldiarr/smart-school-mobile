@@ -65,7 +65,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Batal')),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFFC62828)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.dangerText),
             child: const Text('Hapus'),
           ),
         ],
@@ -87,7 +87,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     final p = context.watch<NotificationProvider>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       body: Column(
         children: [
           _header(p),
@@ -177,7 +177,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
           child: Row(
             children: [
               Material(
-                color: const Color(0xFFEAF3FE),
+                color: AppColors.brandTint,
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: () => Navigator.of(context).pop(),
@@ -246,7 +246,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     style: GoogleFonts.poppins(
       fontSize: 11.5,
       fontWeight: FontWeight.w700,
-      color: const Color(0xFF8A99AD),
+      color: AppColors.textFaint,
       letterSpacing: 0.8,
     ),
   );
@@ -278,13 +278,13 @@ class _DeleteBackground extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     alignment: Alignment.centerRight,
     padding: const EdgeInsets.only(right: 24),
-    decoration: BoxDecoration(color: const Color(0xFFFDE7E7), borderRadius: BorderRadius.circular(18)),
+    decoration: BoxDecoration(color: AppColors.dangerTint, borderRadius: BorderRadius.circular(18)),
     child: const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Hapus', style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
+        Text('Hapus', style: TextStyle(color: AppColors.dangerText, fontWeight: FontWeight.w700)),
         SizedBox(width: 8),
-        Icon(Icons.delete_outline_rounded, color: Color(0xFFC62828)),
+        Icon(Icons.delete_outline_rounded, color: AppColors.dangerText),
       ],
     ),
   );
@@ -307,7 +307,7 @@ class _NotificationCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: unread ? const Color(0xFFBFD9F6) : AppColors.border,
+          color: unread ? AppColors.brandBorder : AppColors.border,
           width: unread ? 1.2 : 1.0,
         ),
       ),
@@ -352,11 +352,11 @@ class _NotificationCard extends StatelessWidget {
                                 width: 8,
                                 height: 8,
                                 margin: const EdgeInsets.only(bottom: 3),
-                                decoration: const BoxDecoration(color: Color(0xFF2B7DE9), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(color: AppColors.brandBlue, shape: BoxShape.circle),
                               )
                             else
                               const SizedBox(height: 11),
-                            Text(time, style: GoogleFonts.poppins(fontSize: 10.5, color: const Color(0xFF94A3B8))),
+                            Text(time, style: GoogleFonts.poppins(fontSize: 10.5, color: AppColors.textFaint)),
                           ],
                         ),
                       ],

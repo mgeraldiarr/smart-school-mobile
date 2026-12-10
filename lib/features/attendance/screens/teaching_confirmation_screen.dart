@@ -134,14 +134,14 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
       decoration: BoxDecoration(
         border: last
             ? null
-            : const Border(bottom: BorderSide(color: Color(0xFFE7EDF5))),
+            : const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF71829D)),
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ),
           Text(
@@ -149,7 +149,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF1D2939),
+              color: AppColors.textDark,
             ),
           ),
         ],
@@ -168,14 +168,14 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
     final canPress = !_saving && (schedule.isStarted || schedule.isStartWindowOpen(now));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       body: Column(
         children: [
           // HEADER HALAMAN
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: SafeArea(
               bottom: false,
@@ -184,7 +184,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                 child: Row(
                   children: [
                     Material(
-                      color: const Color(0xFFEAF3FE),
+                      color: AppColors.brandTint,
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         onTap: () => Navigator.pop(context),
@@ -194,7 +194,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                           height: 44,
                           child: Icon(
                             Icons.chevron_left_rounded,
-                            color: Color(0xFF1A6FCC),
+                            color: AppColors.brandBlue,
                             size: 26,
                           ),
                         ),
@@ -210,7 +210,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
+                              color: AppColors.textDark,
                             ),
                           ),
                           SizedBox(height: 2),
@@ -218,7 +218,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                             'Pastikan detail jadwal sudah benar',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF64748B),
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
@@ -242,7 +242,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF196CC7), Color(0xFF278BE0)],
+                          colors: [AppColors.gradientStart, AppColors.gradientEnd],
                         ),
                         borderRadius: BorderRadius.circular(18),
                       ),
@@ -294,7 +294,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(17),
-                        border: Border.all(color: const Color(0xFFDDE7F3)),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Column(
                         children: [
@@ -315,12 +315,12 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F2FF),
+                        color: AppColors.brandTint,
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.info_outline, color: Color(0xFF1971D0)),
+                          const Icon(Icons.info_outline, color: AppColors.brandBlue),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -331,7 +331,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                                       'pelajaran dimulai sampai jam selesai.',
                               style: const TextStyle(
                                 fontSize: 10,
-                                color: Color(0xFF286FC2),
+                                color: AppColors.brandBlue,
                               ),
                             ),
                           ),
@@ -344,7 +344,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                       Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFFC62828)),
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.dangerText),
                       ),
                     ],
 
@@ -357,7 +357,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                       child: ElevatedButton(
                         onPressed: canPress ? _confirm : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1971D0),
+                          backgroundColor: AppColors.brandBlue,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -397,7 +397,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: schedule.isStarted ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                            color: schedule.isStarted ? AppColors.successGreen : AppColors.warningOrange,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -409,7 +409,7 @@ class _TeachingConfirmationScreenState extends State<TeachingConfirmationScreen>
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF64748B),
+                            color: AppColors.textMuted,
                           ),
                         ),
                         ),

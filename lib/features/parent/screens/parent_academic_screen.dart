@@ -21,9 +21,9 @@ class _ParentAcademicScreenState extends State<ParentAcademicScreen> {
     AppColors.brandBlue,
     AppColors.successGreen,
     AppColors.warningOrange,
-    Color(0xFF7A63CD),
+    AppColors.violet,
     AppColors.infoBlue,
-    Color(0xFF168B68),
+    AppColors.successText,
   ];
 
   @override

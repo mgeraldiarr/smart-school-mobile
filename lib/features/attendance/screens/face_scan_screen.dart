@@ -5,6 +5,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../face_recognition/face_capture_pipeline.dart';
 import '../../face_recognition/face_embedder.dart';
@@ -558,7 +559,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                                 sedangMemindai
                                     ? Icons.hourglass_top
                                     : Icons.face_retouching_natural,
-                                color: const Color(0xFF1269C8),
+                                color: AppColors.brandBlue,
                                 size: 30,
                               ),
                             ),

@@ -85,7 +85,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
     final error = _controller.errorMessage;
     _snack(
       error == null ? 'Presensi $saved siswa tersimpan.' : '$saved dari $total tersimpan. $error',
-      color: error == null ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+      color: error == null ? AppColors.successText : AppColors.dangerText,
     );
   }
 
@@ -140,7 +140,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
     setState(() => _cancelling = false);
 
     if (!result.ok) {
-      _snack(result.message, color: const Color(0xFFC62828));
+      _snack(result.message, color: AppColors.dangerText);
       await _controller.load();
       return;
     }
@@ -168,13 +168,13 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
   /// Penjelasan aturan saat ini, supaya guru tahu kenapa tombol mati.
   (String, IconData, Color) _rules(AttendanceSession session) {
     if (session.cancellation case final c?) {
-      return ('Pelajaran ini ditiadakan (${c.label}). Tidak ada presensi.', Icons.event_busy_outlined, const Color(0xFFB45309));
+      return ('Pelajaran ini ditiadakan (${c.label}). Tidak ada presensi.', Icons.event_busy_outlined, AppColors.warningText);
     }
     if (session.scanOpen) {
       return (
         'Pelajaran sedang berlangsung. Scan wajah siswa, atau ketuk status untuk mengubah manual.',
         Icons.play_circle_outline,
-        const Color(0xFF1565C0),
+        AppColors.brandBlue,
       );
     }
     if (session.manualOpen) {
@@ -184,10 +184,10 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
             ? 'Pelajaran belum dimulai. Scan wajah dibuka pukul ${schedule.startTime.replaceAll(':', '.')}.'
             : 'Pelajaran sudah selesai, jadi scan wajah ditutup. Koreksi manual masih bisa sampai akhir hari ini.',
         Icons.schedule,
-        const Color(0xFFB45309),
+        AppColors.warningText,
       );
     }
-    return ('Presensi tanggal ini hanya bisa dilihat.', Icons.lock_outline, const Color(0xFF64748B));
+    return ('Presensi tanggal ini hanya bisa dilihat.', Icons.lock_outline, AppColors.textMuted);
   }
 
   @override
@@ -218,7 +218,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
             if (await _confirmLeave() && context.mounted) Navigator.of(context).pop();
           },
           child: Scaffold(
-            backgroundColor: const Color(0xFFF5F8FD),
+            backgroundColor: AppColors.pageBackground,
             appBar: AppBar(
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,7 +231,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
                       'Kelas ${schedule.className}',
                       schedule.timeRange,
                     ].join(' • '),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -255,7 +255,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
                         '${session.notEnrolledCount} siswa belum didaftarkan wajahnya (bertanda di daftar). '
                             'Absen mereka secara manual.',
                         Icons.face_retouching_off,
-                        const Color(0xFFB45309),
+                        AppColors.warningText,
                       )),
                     ],
                     const SizedBox(height: 14),
@@ -305,7 +305,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
                         child: Text(
                           all.isEmpty ? 'Belum ada siswa aktif di kelas ini.' : 'Siswa tidak ditemukan.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.grey),
+                          style: const TextStyle(color: AppColors.textMuted),
                         ),
                       )
                     else
@@ -410,7 +410,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: changed ? const Color(0xFF1565C0) : Colors.grey.shade200),
+        side: BorderSide(color: changed ? AppColors.brandBlue : AppColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -426,7 +426,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
                       Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                       Text(
                         detail,
-                        style: TextStyle(fontSize: 11, color: changed ? const Color(0xFF1565C0) : Colors.grey.shade600),
+                        style: TextStyle(fontSize: 11, color: changed ? AppColors.brandBlue : AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -436,7 +436,7 @@ class _ClassSessionScreenState extends State<ClassSessionScreen> {
                     message: 'Wajah belum didaftarkan admin. Absen manual.',
                     child: Padding(
                       padding: EdgeInsets.only(left: 6),
-                      child: Icon(Icons.face_retouching_off, size: 18, color: Color(0xFFB45309)),
+                      child: Icon(Icons.face_retouching_off, size: 18, color: AppColors.warningText),
                     ),
                   ),
                 if (!session.manualOpen) ...[
@@ -531,9 +531,9 @@ class _ErrorBox extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          Icon(Icons.cloud_off_outlined, size: 48, color: Colors.grey.shade400),
+          Icon(Icons.cloud_off_outlined, size: 48, color: AppColors.textFaint),
           const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
           const SizedBox(height: 16),
           FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
         ],

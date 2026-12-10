@@ -49,7 +49,7 @@ class ProfileAvatar extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF3A97F4), Color(0xFF1A6FCC)],
+          colors: [AppColors.brandBlueBright, AppColors.brandBlue],
         ),
       ),
       child: Text(

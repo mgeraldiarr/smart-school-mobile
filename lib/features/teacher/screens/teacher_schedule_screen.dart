@@ -54,7 +54,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
     final totalPerWeek = teacher.weekSchedules.values.fold<int>(0, (n, l) => n + l.length);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -62,7 +62,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
             width: double.infinity,
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: SafeArea(
               bottom: false,
@@ -79,13 +79,13 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
+                              color: AppColors.textDark,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${DateFormat('MMMM yyyy', 'id_ID').format(now)} • $totalPerWeek jam pelajaran per minggu',
-                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -123,19 +123,19 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                     width: 62,
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFF1976D2) : Colors.white,
+                      color: isSelected ? AppColors.brandBlue : Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isSelected
                             ? Colors.transparent
                             : index == todayIndex
-                                ? const Color(0xFF1976D2)
-                                : Colors.grey.shade200,
+                                ? AppColors.brandBlue
+                                : AppColors.border,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: const Color(0xFF1976D2).withValues(alpha: 0.3),
+                                color: AppColors.brandBlue.withValues(alpha: 0.3),
                                 blurRadius: 8,
                                 offset: const Offset(0, 4),
                               ),
@@ -150,7 +150,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isSelected ? Colors.white70 : Colors.grey.shade600,
+                            color: isSelected ? Colors.white70 : AppColors.textMuted,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -159,7 +159,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: isSelected ? Colors.white : const Color(0xFF1E293B),
+                            color: isSelected ? Colors.white : AppColors.textDark,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -173,7 +173,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                                 ? Colors.transparent
                                 : allCancelled
                                     ? AppColors.warningOrange
-                                    : (isSelected ? Colors.white : const Color(0xFF1976D2)),
+                                    : (isSelected ? Colors.white : AppColors.brandBlue),
                           ),
                         ),
                       ],
@@ -216,13 +216,13 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
           Icon(
             error != null ? Icons.cloud_off_outlined : Icons.event_available_outlined,
             size: 48,
-            color: Colors.grey.shade400,
+            color: AppColors.textFaint,
           ),
           const SizedBox(height: 12),
           Text(
             error ?? 'Tidak ada jadwal mengajar di hari ini.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
           ),
           if (error != null) ...[
             const SizedBox(height: 16),
@@ -248,7 +248,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                 width: 80,
                 child: Text(
                   lesson.timeRange,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
+                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w500),
                 ),
               ),
               const SizedBox(width: 8),
@@ -257,10 +257,10 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                   Container(
                     width: 10,
                     height: 10,
-                    decoration: const BoxDecoration(color: Color(0xFF1976D2), shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: AppColors.brandBlue, shape: BoxShape.circle),
                   ),
                   if (index < lessons.length - 1)
-                    Container(width: 2, height: lesson.isCancelled ? 92 : 75, color: Colors.blue.shade100),
+                    Container(width: 2, height: lesson.isCancelled ? 92 : 75, color: AppColors.brandBorder),
                 ],
               ),
               const SizedBox(width: 12),
@@ -270,7 +270,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Row(
                     children: [
@@ -289,12 +289,12 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
-                                color: lesson.isCancelled ? AppColors.textMuted : const Color(0xFF1E293B),
+                                color: lesson.isCancelled ? AppColors.textMuted : AppColors.textDark,
                                 decoration: lesson.isCancelled ? TextDecoration.lineThrough : null,
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text('Kelas ${lesson.className}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                            Text('Kelas ${lesson.className}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                             if (lesson.cancellation case final c?) ...[
                               const SizedBox(height: 4),
                               Text(
@@ -331,12 +331,12 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen>
 
   /// Libur/jam kosong didahulukan; selain itu berdasarkan jam sekarang (hanya untuk hari ini).
   ({String label, Color color}) _statusOf(TeacherSchedule lesson, {required bool isToday, required DateTime now}) {
-    if (lesson.cancellation case final c?) return (label: c.typeLabel, color: const Color(0xFFB45309));
-    if (!isToday) return (label: 'Terjadwal', color: const Color(0xFF1565C0));
+    if (lesson.cancellation case final c?) return (label: c.typeLabel, color: AppColors.warningText);
+    if (!isToday) return (label: 'Terjadwal', color: AppColors.brandBlue);
     return switch (lesson.statusAt(now)) {
-      ScheduleStatus.upcoming => (label: 'Akan datang', color: const Color(0xFF1565C0)),
-      ScheduleStatus.ongoing => (label: 'Berlangsung', color: const Color(0xFF2E7D32)),
-      ScheduleStatus.finished => (label: 'Selesai', color: const Color(0xFF64748B)),
+      ScheduleStatus.upcoming => (label: 'Akan datang', color: AppColors.brandBlue),
+      ScheduleStatus.ongoing => (label: 'Berlangsung', color: AppColors.successText),
+      ScheduleStatus.finished => (label: 'Selesai', color: AppColors.textMuted),
     };
   }
 }

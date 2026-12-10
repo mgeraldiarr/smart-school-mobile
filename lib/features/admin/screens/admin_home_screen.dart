@@ -139,7 +139,7 @@ class _ClassCard extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: schoolClass.progress,
                         minHeight: 8,
-                        backgroundColor: AppColors.softBorder,
+                        backgroundColor: AppColors.border,
                         color: done ? AppColors.successGreen : AppColors.primary,
                       ),
                     ),

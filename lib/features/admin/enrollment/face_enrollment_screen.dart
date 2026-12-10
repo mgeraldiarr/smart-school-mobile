@@ -515,7 +515,7 @@ class _StepDots extends StatelessWidget {
                   ? AppColors.successGreen
                   : step == current
                       ? AppColors.primary
-                      : AppColors.softBorder,
+                      : AppColors.border,
               borderRadius: BorderRadius.circular(5),
             ),
           ),

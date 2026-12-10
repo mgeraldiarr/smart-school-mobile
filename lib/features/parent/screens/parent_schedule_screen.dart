@@ -19,9 +19,9 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
   static const _shortDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   static const _colors = [
     AppColors.brandBlue,
-    Color(0xFF20A579),
+    AppColors.successGreen,
     AppColors.warningOrange,
-    Color(0xFF7A63CD),
+    AppColors.violet,
     AppColors.infoBlue,
   ];
 
@@ -87,7 +87,7 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
                       color: selected ? AppColors.brandBlue : Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: selected ? Colors.transparent : (i == todayIndex ? AppColors.brandBlue : AppColors.softBorder),
+                        color: selected ? Colors.transparent : (i == todayIndex ? AppColors.brandBlue : AppColors.border),
                       ),
                     ),
                     child: Column(
@@ -136,7 +136,7 @@ class _ParentScheduleScreenState extends State<ParentScheduleScreen> {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.softBorder),
+      border: Border.all(color: AppColors.border),
     ),
     child: Row(
       children: [

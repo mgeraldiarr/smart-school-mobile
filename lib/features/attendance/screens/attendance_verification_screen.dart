@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../models/attendance_session.dart';
 import '../models/face_gallery.dart';
 import '../providers/face_attendance_controller.dart';
@@ -82,20 +83,20 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
       decoration: BoxDecoration(
         border: last
             ? null
-            : const Border(bottom: BorderSide(color: Color(0xFFE8EDF5))),
+            : const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: Color(0xFF71829D), fontSize: 11),
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ),
           Text(
             value,
             style: const TextStyle(
-              color: Color(0xFF1D2939),
+              color: AppColors.textDark,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -112,14 +113,14 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
     final student = widget.student;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: AppColors.pageBackground,
       body: Column(
         children: [
           // HEADER HALAMAN
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: SafeArea(
               bottom: false,
@@ -128,7 +129,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                 child: Row(
                   children: [
                     Material(
-                      color: const Color(0xFFEAF3FE),
+                      color: AppColors.brandTint,
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         onTap: _saving ? null : () => Navigator.pop(context),
@@ -138,7 +139,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                           height: 44,
                           child: Icon(
                             Icons.chevron_left_rounded,
-                            color: Color(0xFF1A6FCC),
+                            color: AppColors.brandBlue,
                             size: 26,
                           ),
                         ),
@@ -154,7 +155,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
+                              color: AppColors.textDark,
                             ),
                           ),
                           SizedBox(height: 2),
@@ -162,7 +163,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                             'Pastikan wajah sesuai dengan siswa',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF64748B),
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
@@ -189,7 +190,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                       shape: BoxShape.circle,
                       color: Colors.white,
                       border: Border.all(
-                        color: const Color(0xFF3698F5),
+                        color: AppColors.brandBlueBright,
                         width: 3,
                       ),
                     ),
@@ -207,7 +208,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: _alreadyRecorded ? const Color(0xFFE7F1FF) : const Color(0xFFFFF0DE),
+                      color: _alreadyRecorded ? AppColors.brandTint : AppColors.warningTint,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -216,7 +217,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                           : 'Wajah dikenali • Menunggu verifikasi guru',
                       style: TextStyle(
                         fontSize: 9,
-                        color: _alreadyRecorded ? const Color(0xFF1971D0) : const Color(0xFFB85A00),
+                        color: _alreadyRecorded ? AppColors.brandBlue : AppColors.warningText,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -231,7 +232,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF1D2939),
+                      color: AppColors.textDark,
                     ),
                   ),
 
@@ -241,7 +242,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                     'NIS ${student.nis} • Kelas ${widget.schedule.className}',
                     style: const TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF71829D),
+                      color: AppColors.textMuted,
                     ),
                   ),
 
@@ -256,7 +257,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: const Color(0xFFDCE6F3)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Column(
                       children: [
@@ -279,7 +280,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0xFFDCE6F3)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Column(
                       children: [
@@ -296,7 +297,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF0C9C65),
+                                color: AppColors.successText,
                               ),
                             ),
                           ],
@@ -310,9 +311,9 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                           child: LinearProgressIndicator(
                             value: widget.similarity.clamp(0, 1).toDouble(),
                             minHeight: 6,
-                            backgroundColor: const Color(0xFFE4F0E9),
+                            backgroundColor: AppColors.successTint,
                             valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF32C184),
+                              AppColors.successGreen,
                             ),
                           ),
                         ),
@@ -325,7 +326,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFC62828)),
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.dangerText),
                     ),
                   ],
 
@@ -339,7 +340,7 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                       child: ElevatedButton(
                         onPressed: _saving ? null : _confirm,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF168F5B),
+                          backgroundColor: AppColors.successText,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -379,8 +380,8 @@ class _AttendanceVerificationScreenState extends State<AttendanceVerificationScr
                       onPressed: _saving ? null : () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0869D5),
-                        side: const BorderSide(color: Color(0xFFB5D1F8)),
+                        foregroundColor: AppColors.brandBlue,
+                        side: const BorderSide(color: AppColors.brandBorder),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),

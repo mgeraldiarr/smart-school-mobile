@@ -99,7 +99,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                     _summary(recap),
                     const SizedBox(height: 20),
                     Text('Riwayat Kehadiran',
-                        style: GoogleFonts.poppins(color: AppColors.slateText, fontSize: 16, fontWeight: FontWeight.w700)),
+                        style: GoogleFonts.poppins(color: AppColors.textDark, fontSize: 16, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 12),
                     if (recap.days.isEmpty)
                       _message('Belum ada catatan presensi di bulan ini.')
@@ -120,7 +120,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1560C4), Color(0xFF2B8FEB)]),
+        gradient: const LinearGradient(colors: [AppColors.gradientStart, AppColors.gradientEnd]),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -168,7 +168,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.softBorder),
+      border: Border.all(color: AppColors.border),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,7 +188,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                       Text(r.subject, style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600)),
                       Text(
                         [r.timeRange, ?r.attendanceInfo].join(' • '),
-                        style: GoogleFonts.poppins(fontSize: 11, color: AppColors.slateMuted),
+                        style: GoogleFonts.poppins(fontSize: 11, color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -210,7 +210,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
     padding: const EdgeInsets.symmetric(vertical: 32),
     child: Column(
       children: [
-        Text(text, textAlign: TextAlign.center, style: GoogleFonts.poppins(color: AppColors.slateMuted, fontSize: 13)),
+        Text(text, textAlign: TextAlign.center, style: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13)),
         if (onRetry != null) ...[
           const SizedBox(height: 12),
           FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
